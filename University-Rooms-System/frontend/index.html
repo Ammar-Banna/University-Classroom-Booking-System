@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام حجز القاعات - جامعة حفر الباطن</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+    <header class="header-container">
+        <div class="header-brand">
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/logo_universityhafr.png" alt="شعار جامعة حفر الباطن" class="logo">
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/vision2030.png" alt="رؤية 2030" class="logo" id="logo-2030">
+        </div>
+        <div class="header-action">
+            <a href="login.html" class="header-icon" title="تسجيل الدخول">
+                <i class="fa-solid fa-right-to-bracket"></i>
+            </a>
+        </div>
+        <style>
+            
+        </style>
+    </header>
+
+    <main>
+        <div class="home-container"> 
+            <div class="home-text">
+                <h1>نظام إدارة وحجز القاعات</h1>
+                <p>انطلاقًا من سعينا لتسهيل الإجراءات الأكاديمية 
+                    والإدارية، يقدّم هذا النظام خدمة إلكترونية 
+                    متكاملة تتيح لمنسوبي الجامعة استعراض 
+                    وجدولة وحجز القاعات الدراسية وقاعات 
+                    الاجتماعات والمعامل بكفاءة عالية.</p>
+            </div>
+            <div class="home-interactive" id="homeInteractive">
+                <img src="img/index-right-img.png" alt="صورة لخريطة القاعات الدراسية" class="right-img" id="rightImg">>
+                <img src="img/index-left-img.png" alt="صورة لجدول القاعات دراسية" class="left-img" id="leftImg">>
+                <button class="btn btn-start" onclick="trans()">ابدأ الآن</button>
+                <div id="nav-buttons">
+                    <a href="map.html" class="btn" id="btnRight">خريطة القاعات</a>
+                    <a href="rooms.html" class="btn" id="btnLeft">جدول القاعات</a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>جميع الحقوق محفوظة &copy; 2025 جامعة حفر الباطن</p>
+    </footer>
+
+    
+    <script src="js/main.js" defer></script>
+    <script src="js/common.js" defer></script>
+</body>
+</html>

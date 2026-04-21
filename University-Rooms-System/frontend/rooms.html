@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قائمة القاعات | نظام حجز القاعات</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+    
+    <header class="header-container">
+        <div class="header-brand">
+            <a href="index.html">
+                <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/logo_universityhafr.png" alt="شعار جامعة حفر الباطن" class="logo">
+            </a>
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/vision2030.png" alt="رؤية 2030" class="logo" id="logo-2030">
+        </div>
+        <div class="header-action">
+            </div>
+    </header>
+
+    <main class="full-width">
+        <div class="halls-container">
+            <h1>قائمة القاعات</h1>
+            <div class="tabs-nav">
+                <button class="tab-button active" data-tab="first-floor">الطابق الأول</button>
+                <button class="tab-button" data-tab="ground-floor">الطابق الأرضي</button>
+                <button class="back-button back-group" onclick="window.location.href='map.html'" title="الانتقال لخريطة القاعات"><i class="fa-regular fa-map"></i></button>
+            </div>
+            <div id="first-floor" class="tab-content active">
+                <h2>قاعات ممر 1200</h2>
+                <ul class="halls-list" id="halls-list-1200"></ul>
+                
+                <h2>قاعات ممر 1300</h2>
+                <ul class="halls-list" id="halls-list-1300"></ul>
+                
+                <h2>قاعات ممر 1400</h2>
+                <ul class="halls-list" id="halls-list-1400"></ul>
+                
+                <h2>قاعات ممر 1500</h2>
+                <ul class="halls-list" id="halls-list-1500"></ul>
+            </div>
+
+            <div id="ground-floor" class="tab-content">
+                <h2>قاعات ممر 300</h2>
+                <ul class="halls-list" id="halls-list-300"></ul>
+                
+                <h2>قاعات ممر 400</h2>
+                <ul class="halls-list" id="halls-list-400"></ul>
+                
+                <h2>قاعات ممر 500</h2>
+                <ul class="halls-list" id="halls-list-500"></ul>
+
+                <h2>قاعات ممر 600</h2>
+                <ul class="halls-list" id="halls-list-600"></ul>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>جميع الحقوق محفوظة &copy; 2025 جامعة حفر الباطن</p>
+    </footer>
+
+    <script src="js/common.js" defer></script>
+    <script src="js/rooms.js" defer></script>
+</body>
+</html>

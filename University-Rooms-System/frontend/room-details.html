@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="js/auth.js"></script> 
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تفاصيل القاعة | نظام حجز القاعات</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+    
+    <header class="header-container">
+        <div class="header-brand">
+            <a href="index.html">
+                <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/logo_universityhafr.png" alt="شعار جامعة حفر الباطن" class="logo">
+            </a>
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/vision2030.png" alt="رؤية 2030" class="logo" id="logo-2030">
+        </div>
+        <div class="header-action">
+            </div>
+    </header>
+
+    <main>
+        <div class="hall-details-container">
+            <h2>تفاصيل القاعة: <span id="hall-title">...</span></h2>
+            <div class="hall-info">
+                <p><strong><i class="fa-solid fa-users"></i> السعة الاستيعابية:</strong> <span id="hall-capacity">...</span></p>
+                <div class="back-group">
+                    <button class="back-button" onclick="window.location.href='map.html'" title="العودة لخريطة القاعات"><i class="fa-regular fa-map"></i></button>
+                    <button class="back-button" onclick="window.location.href='rooms.html'" title="العودة لجدول القاعات"><i class="fas fa-table"></i></button>
+                </div>
+            </div>
+            
+            <div class="schedule-nav">
+                <button id="prev-week-btn" class="btn-secondary" disabled title="الأسبوع السابق">&lt;</button>
+                <h3 id="week-title">الأسبوع الحالي</h3>
+                <button id="next-week-btn" class="btn-secondary" title="الأسبوع القادم">&gt;</button>
+            </div>
+            <table class="booking-schedule">
+                <thead>
+                    <tr>
+                        <th>الوقت</th>
+                        <th>الأحد</th>
+                        <th>الإثنين</th>
+                        <th>الثلاثاء</th>
+                        <th>الأربعاء</th>
+                        <th>الخميس</th>
+                    </tr>
+                </thead>
+                <tbody id="schedule-body">
+                    </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer>
+        <p>جميع الحقوق محفوظة &copy; 2025 جامعة حفر الباطن</p>
+    </footer>
+
+    <script src="js/common.js" defer></script>
+    <script src="js/room-details.js" defer></script>
+</body>
+</html>

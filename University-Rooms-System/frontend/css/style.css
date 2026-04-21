@@ -1,0 +1,822 @@
+/* =============================================
+   --- 1. General Styles & Body Layout ---
+   ============================================= */
+html {
+    background-color: #3d291b;
+}
+
+body, html {
+    margin: 0;
+    padding: 0;
+    font-family: 'Tajawal', sans-serif;
+    color: #fff;
+}
+
+body {
+    min-height: 100vh;
+    background-image: linear-gradient(#2b1303b3, #2b1303e6),
+    url('https://saudipedia.com/saudipedia/uploads/images/2025/05/05/195668.jpg');
+    background-size: cover;
+    background-position: top;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex-grow: 1;
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    align-items: center;
+    padding: 40px 20px;
+    box-sizing: border-box;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* =============================================
+   --- 2. Header & Footer (Shared) ---
+   ============================================= */
+.header-container {
+    background-color: #280f05cc;
+    backdrop-filter: blur(10px);
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.header-brand {
+    padding: 15px 40px;
+    display: flex;
+    gap: 30px;
+    align-items: center;
+}
+
+.header-action {
+    padding: 15px 40px;
+}
+
+.logo {
+    height: 70px;
+}
+
+.header-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 1.8rem;
+    cursor: pointer;
+    transition: 0.3s ease all;
+    border: 1px solid #ffffff66;
+    background-color: #8c321e99;
+    color: white;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.header-icon:hover {
+    background-color: #8c321e;
+    border-color: white;
+}
+
+footer {
+    width: 100%;
+    color: #e0e0e0;
+    text-align: center;
+    padding: 20px 0;
+    background-color: #280f0580;
+    box-sizing: border-box;
+    font-family: 'Cocon Next Arabic', sans-serif;
+}
+
+footer p {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+/* =============================================
+   --- 3. Home Page (index.html) ---
+   ============================================= */
+.home-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 50px;
+    max-width: 1200px;
+    height: 400px;
+}
+
+.home-text, .home-interactive {
+    flex: 1;
+}
+
+.home-text h1 {
+    font-size: 2.5rem;
+    text-shadow: 2px 2px 4px #00000080;
+}
+
+.home-text p {
+    font-size: 1.1rem;
+    line-height: 1.7;
+    color: #f0f0f0;
+}
+
+.home-interactive {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 0 25px rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: all 0.3s ease;
+}
+
+.home-interactive .left-img, .right-img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    max-width: 100%;
+    object-position: center;
+    box-shadow: 0 10px 20px #0000004d;
+    filter: brightness(0.9) contrast(0.9);
+    transition: clip-path 0.4s ease, filter 0.3s ease, box-shadow 0.3s ease;
+}
+
+.home-interactive .left-img {
+    clip-path: polygon(0 0, 55% 0, 45% 100%, 0 100%);
+}
+
+.home-interactive .right-img {
+    clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
+}
+
+.home-interactive .btn {
+    padding: 2% 6%;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: white;
+    background-color: #000000bb;
+    border: 2px solid white;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.home-interactive .btn-start {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 1;
+    visibility: visible;
+}
+
+#nav-buttons {
+    width: 100%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
+    display: flex;
+    gap: 0%;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, gap 0.6s ease;
+}
+
+.home-interactive .btn:hover {
+    background-color: #000000cc;
+    transform: scale(1.05);
+}
+
+.home-interactive .btn-start:hover {
+    transform: translate(-50%, -50%) scale(1.05);
+}
+
+
+/* =============================================
+   --- 4. Login Page (login.html) ---
+   ============================================= */
+.login-container {
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+}
+
+.login-container h1 {
+    font-size: 2.8rem;
+    margin: 0;
+    letter-spacing: 2px;
+}
+
+.login-container h2 {
+    font-size: 1.4rem;
+    margin: 0 0 40px 0;
+    font-weight: 400;
+    color: #f0f0f0;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.form-group {
+    text-align: right;
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 1rem;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.form-actions .forgot-password {
+    color: #f0f0f0;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.form-actions .forgot-password:hover {
+    text-decoration: underline;
+}
+
+.btn {
+    border: none;
+    border-radius: 25px;
+    font-family: 'Tajawal', sans-serif;
+    cursor: pointer;
+    transition: 0.3s ease all;
+}
+
+.btn-primary {
+    background-color: #f1c68e;
+    color: #333;
+    font-weight: 700;
+    padding: 12px 30px;
+}
+
+.btn-primary:hover {
+    background-color: #d8a96e;
+}
+
+
+/* =============================================
+   --- 5. Rooms List Page (rooms.html) ---
+   ============================================= */
+main.full-width {
+    align-items: flex-start;
+}
+
+.halls-container {
+    width: 100%;
+    max-width: 1200px;
+    padding: 20px;
+    background-color: #280f0599;
+    backdrop-filter: blur(8px);
+    border: 1px solid #ffffff33;
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 #0000005e;
+}
+
+.halls-container h1 {
+    text-align: center;
+    color: #FFC107;
+    margin-top: 0;
+    margin-bottom: 20px;
+}
+
+.halls-container h2 {
+    margin-top: 40px;
+    margin-bottom: 20px;
+    font-size: 1.5rem;
+    border-bottom: 1px solid #ffffff33;
+    padding-bottom: 10px;
+    color: #fff;
+}
+
+.halls-container h2:first-of-type {
+    margin-top: 0;
+}
+
+.tabs-nav {
+    display: flex;
+    border-bottom: 2px solid #ffffff33;
+    align-items: center;
+}
+
+.tab-button {
+    padding: 15px 30px;
+    cursor: pointer;
+    border: none;
+    background-color: transparent;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 1.2rem;
+    color: #ccc;
+    border-bottom: 3px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.back-group {
+    display: flex;
+    margin-right: auto;
+    align-items: center;
+    gap: 10px;
+}
+
+.back-button {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10%;
+    cursor: pointer;
+    border: none;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 1.8rem;
+    background-color: #8c321e55;
+    color: #e7e7e7;
+    transition: all 0.2s ease;
+    
+}
+
+.back-button:hover {
+    background-color: #8c321e99;
+}
+
+.tab-button.active {
+    color: #FFC107;
+    font-weight: 700;
+    border-bottom-color: #FFC107;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.halls-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.hall-item {
+    background-color: #ffffff0d;
+    border: 1px solid #ffffff1a;
+    border-radius: 30px;
+    padding: 10px;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    transition: all 0.2s ease;
+    align-items: center;
+}
+
+.hall-item:hover {
+    transform: translateY(-5px);
+    background-color: #ffffff1a;
+}
+
+.hall-item__name {
+    font-weight: bold;
+    font-size: 1.2rem;
+    text-align: center;
+    padding-right: 15px;
+}
+
+.hall-item__btn {
+    padding: 5px 15px;
+    border: none;
+    border-radius: 20px;
+    background-color: #4CAF50;
+    color: #fff;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    text-align: center;
+}
+
+.hall-item__btn:hover {
+    background-color: #66bb6a;
+}
+
+
+/* =============================================
+   --- 6. Room Details Page (room-details.html) ---
+   ============================================= */
+.hall-details-container {
+    background-color: #280f0599;
+    backdrop-filter: blur(8px);
+    padding: 30px;
+    border-radius: 15px;
+    border: 1px solid #ffffff33;
+    width: 90%;
+    max-width: 950px;
+    text-align: center;
+    box-shadow: 0 8px 32px 0 #0000005e;
+}
+
+.hall-details-container h2 {
+    color: #FFC107;
+    font-size: 2.2rem;
+    margin-top: 0;
+    margin-bottom: 25px;
+}
+
+.hall-info {
+    display: flex;
+    margin-bottom: 30px;
+    text-align: right;
+    border-bottom: 1px solid #ffffff33;
+    padding-bottom: 20px;
+}
+
+.hall-info p {
+    font-size: 1.2rem;
+    line-height: 1.8;
+    margin: 10px 0;
+}
+.hall-info p strong {
+    color: #FFC107;
+}
+
+.hall-info p i {
+    margin-left: 10px;
+}
+
+.status-available {
+    color: #66bb6a;
+    font-weight: bold;
+}
+
+.status-booked {
+    color: #ef5350;
+    font-weight: bold;
+}
+
+.booking-schedule {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.booking-schedule .unavailable {
+    background-color: #6c757d33;
+    color: #adb5bd;
+    font-style: italic;
+    cursor: not-allowed;
+}
+
+.booking-schedule th, .booking-schedule td {
+    border: 1px solid #ffffff33;
+    padding: 12px;
+    font-size: 0.9rem;
+}
+
+.booking-schedule th {
+    background-color: #8c321e80;
+    font-size: 1rem;
+}
+
+.booking-schedule .time-slot {
+    font-weight: bold;
+    color: #FFC107;
+}
+
+.booking-schedule .booked {
+    background-color: #ef53504d;
+    color: #ffcdd2;
+    font-style: italic;
+    cursor: not-allowed;
+}
+
+.booking-schedule .unavailable {
+    background-color: #6c757d33;
+    color: #adb5bd;
+    font-style: italic;
+    cursor: not-allowed;
+}
+
+.btn-book-slot {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.btn-book-slot:hover {
+    background-color: #66bb6a;
+}
+
+.schedule-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.schedule-nav h3 {
+    margin: 0;
+    color: #FFC107;
+}
+
+.schedule-nav button {
+    padding: 8px 16px;
+    font-size: 0.9rem;
+}
+
+.schedule-nav button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: transparent;
+    border-color: #e0e0e080;
+    color: #e0e0e080;
+}
+
+
+/* =============================================
+   --- 7. Reservation Page (reservation.html) ---
+   ============================================= */
+.booking-container {
+    background-color: #280f0599;
+    backdrop-filter: blur(8px);
+    padding: 40px;
+    border-radius: 15px;
+    border: 1px solid #ffffff33;
+    width: 90%;
+    max-width: 600px;
+    box-shadow: 0 8px 32px 0 #0000005e;
+}
+
+.booking-container h2 {
+    text-align: center;
+    color: #FFC107;
+    font-size: 2rem;
+    margin-top: 0;
+    margin-bottom: 30px;
+}
+
+.booking-notice {
+    background-color: #00000033;
+    border: 1px solid #ffc1074d;
+    border-radius: 8px;
+    padding: 15px;
+    margin-top: 30px;
+    text-align: center;
+    font-size: 1rem;
+}
+
+.booking-notice .booking-info-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.booking-notice p {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 35px;
+    margin: 10px 0;
+}
+
+.booking-notice span {
+    font-weight: bold;
+    color: #fff;
+}
+
+.btn-secondary {
+    background-color: transparent;
+    color: #e0e0e0;
+    border: 2px solid #e0e0e0;
+    padding: 12px 20px;
+    font-weight: bold;
+}
+.btn-secondary:hover {
+    background-color: #e0e0e0;
+    color: #2B1303;
+}
+
+.form-control, .form-duration {
+    width: 100%;
+    max-width: 100%;
+    min-width: 100%;
+    min-height: 50px;
+    padding: 12px 15px;
+    border: 1px solid #777;
+    border-radius: 25px;
+    font-size: 1rem;
+    box-sizing: border-box;
+    background-color: #ffffffe6;
+    color: #333;
+    font-family: 'Tajawal', sans-serif;
+    line-height: 1.5;
+}
+
+.form-control:read-only {
+    background-color: #e9ecef !important;
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+
+/* =============================================
+   --- 8. Map Page (map.html) ---
+   ============================================= */
+
+.map-container {
+    width: 100%;
+    max-width: 1200px;
+    padding: 20px;
+    background-color: #280f0599;
+    backdrop-filter: blur(8px);
+    border: 1px solid #ffffff33;
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 #0000005e;
+}
+.map-container h1 {
+    text-align: center;
+    color: #FFC107;
+    margin-top: 0;
+    margin-bottom: 20px;
+}
+
+#floor-map-g, #floor-map-f1 {
+    width: 100%;
+    height: auto;
+}
+
+.map-button {
+    width: 100%;
+    height: 100%;
+    font-size: 1rem;
+    background-color: #d9ffdc;
+    border-width: 0;
+    font-weight: bold;
+    transition: all 0.2s ease;
+}
+
+.map-button:hover {
+    background-color: #bcffc0;
+    fill: #ffc10766;
+    cursor: pointer;
+}
+
+.rotated-lab {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: rotate(-45deg);
+}
+
+.tabs-nav {
+    display: flex;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+    margin-bottom: 20px;
+}
+
+.tab-button {
+    padding: 15px 30px;
+    cursor: pointer;
+    border: none;
+    background-color: transparent;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 1.2rem;
+    color: #ccc;
+    border-bottom: 3px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.tab-button.active {
+    color: #FFC107;
+    font-weight: 700;
+    border-bottom-color: #FFC107;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* --- أضف هذه التنسيقات الجديدة في نهاية style.css --- */
+
+/* تنسيق خانة الحجز لشخص آخر */
+.booking-schedule .booked-other {
+    background-color: #6c757d; /* رمادي غامق */
+    color: #f8f9fa;
+    font-size: 0.85rem;
+    font-weight: bold;
+    text-align: center;
+    vertical-align: middle;
+    cursor: not-allowed;
+}
+
+/* تنسيق زر إلغاء الحجز (الخاص بي) */
+.btn-cancel-slot {
+    background-color: #f0ad4e; /* برتقالي تحذيري */
+    color: white;
+    border: none;
+    padding: 8px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 0.8rem;
+    font-weight: bold;
+    line-height: 1.4;
+}
+
+.btn-cancel-slot:hover {
+    background-color: #ec971f;
+}
+
+
+/* =============================================
+   --- 9. Responsive Media Queries ---
+   ============================================= */
+@media (max-width: 900px) { .halls-list { grid-template-columns: repeat(2, 1fr);} }
+
+@media (max-width: 768px) {
+    body { text-align: center; }
+
+    .header-brand, .header-action { padding: 15px; }
+    .header-brand #logo-2030 { display: none; }
+    .header-container { padding: 5px 0; }
+    .logo { height: 50px; }
+    .header-icon { width: 50px; height: 50px; font-size: 1.3rem; }
+    
+    /* Home Page */
+    .home-container { flex-direction: column; gap: 40px; height: 600px; }
+    .home-text h1 { font-size: 2rem; }
+    .home-interactive .btn { padding: 12px 30px; font-size: 1rem; }
+
+    /* Login Page */
+    .login-container h1 { font-size: 2.2rem; }
+    .login-container h2 { font-size: 1.2rem; }
+
+    /* Rooms Page */
+    .halls-list { grid-template-columns: 1fr; }
+    .halls-container { padding: 20px; }
+    .tab-button { padding: 15px; font-size: 1rem; }
+
+    /* Details Page */
+    .hall-details-container { padding: 20px; }
+    .hall-details-container h2 { font-size: 1.5rem; }
+    .hall-info { flex-direction: column; gap: 15px; }
+    .hall-info p { font-size: 1rem; }
+    .booking-schedule th, .booking-schedule td { padding: 8px; font-size: 0.6rem; }
+    .btn-book-slot { padding: 6px 10px; }
+
+    /* Reservation Page */
+    .booking-container { padding: 25px; }
+    .booking-container h2 { font-size: 1.6rem; }
+    .form-actions { flex-direction: column-reverse; gap: 15px; }
+    .form-actions .btn { width: 100%; }
+
+    /* Map Page */
+    .hall-label { font-size: 10px; }
+    .map-button { font-size: 10px; color: #000;}
+}
