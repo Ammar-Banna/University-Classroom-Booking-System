@@ -10,6 +10,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/Vanilla_JS-F7DF1E?logo=javascript&logoColor=black)
 ![RTL](https://img.shields.io/badge/UI-Arabic_RTL-8c321e)
+![License](https://img.shields.io/badge/License-All_Rights_Reserved-red)
 
 [العربية](README.ar.md) · [API Reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md)
 
@@ -140,4 +141,6 @@ pytest -v
 
 **Ammar Banna**: [@Ammar-Banna](https://github.com/Ammar-Banna)
 
-<sub>The university name and logos belong to the University of Hafr Al-Batin. This is an academic project.</sub>
+## 📄 License
+
+**© 2025 Ammar Banna. All rights reserved.** This is proprietary software. The source is visible for review and demonstration only, and it may not be used, copied, modified or distributed without the author's written permission. The university name and logos belong to their owners, and this project is not affiliated with the university. See [LICENSE](LICENSE).
