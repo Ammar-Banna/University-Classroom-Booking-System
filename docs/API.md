@@ -1,0 +1,177 @@
+# API Reference
+
+Base URL: `http://127.0.0.1:5000/api`. Every request and response body is JSON.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| **Authentication** | Send `Authorization: Bearer <token>`. You get the token from `POST /auth/login`, and it stays valid for 8 hours (`TOKEN_MAX_AGE`). |
+| **Errors** | Every error has the same shape: `{"error": "<Arabic message>"}`, with a matching HTTP status. |
+| **Dates** | ISO `YYYY-MM-DD`. |
+| **Hours** | Integers on the 24-hour clock (`8` … `18`). Slot `13` means 13:00–14:00. |
+| **Week** | Sunday → Thursday. On Friday and Saturday the "current" week is the upcoming one. |
+
+### Status codes
+
+| Code | Meaning |
+|---|---|
+| `200` / `201` | Success / created |
+| `400` | Validation error, such as a past slot, a weekend day or a duration that is too long |
+| `401` | Token missing, invalid or expired |
+| `403` | Signed in, but not allowed (for example, cancelling someone else's booking) |
+| `404` | Hall or booking not found |
+| `409` | At least one of the requested hours is already booked |
+
+---
+
+## Health
+
+### `GET /health`
+```json
+{ "status": "ok" }
+```
+
+---
+
+## Authentication
+
+### `POST /auth/login`
+
+```json
+// request
+{ "email": "teacher@demo.local", "password": "teacher123" }
+
+// 200 response
+{
+  "token": "eyJ1aWQiOjF9.Z...",
+  "user": {
+    "id": 1,
+    "name": "د. أحمد العتيبي",
+    "email": "teacher@demo.local",
+    "university_id": "1000000001",
+    "role": "teacher"
+  }
+}
+```
+
+The email is not case-sensitive. A wrong email or password returns `401`.
+
+### `GET /auth/me` 🔒
+Returns `{ "user": { ... } }` for the token's owner.
+
+---
+
+## Halls
+
+### `GET /halls`
+A public list of halls, sorted by corridor and then by number.
+```json
+{ "halls": [ { "id": "304", "capacity": 50, "corridor": 300, "floor": "G" }, ... ] }
+```
+`floor` is `G` (ground floor) or `F1` (first floor).
+
+### `GET /halls/{hall_id}`
+```json
+{ "hall": { "id": "1204", "capacity": 50, "corridor": 1200, "floor": "F1" } }
+```
+
+### `GET /halls/{hall_id}/schedule?week_offset=0` 🔒
+
+The weekly grid. The server works out the status of every slot, so all clients follow the same rules.
+
+| Query param | Default | Range |
+|---|---|---|
+| `week_offset` | `0` | `0` … `MAX_WEEKS_AHEAD` (3) |
+
+```json
+{
+  "hall": { "id": "1204", "capacity": 50, "corridor": 1200, "floor": "F1" },
+  "week_offset": 0,
+  "max_week_offset": 3,
+  "week_start": "2026-03-01",
+  "week_end": "2026-03-05",
+  "hours": [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+  "days": [
+    {
+      "key": "sunday",
+      "name": "الأحد",
+      "date": "2026-03-01",
+      "slots": [
+        { "hour": 8, "status": "past" },
+        { "hour": 9, "status": "available" },
+        {
+          "hour": 10,
+          "status": "booked",
+          "booking": {
+            "id": 42,
+            "group_id": "4f0c…",
+            "user_name": "د. أحمد العتيبي",
+            "is_mine": true,
+            "can_cancel": true,
+            "purpose": "محاضرة تعويضية"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `status` is one of `available`, `booked` or `past`. A past slot keeps its `booking` object if it had one.
+- `purpose` is shown only to the booking's owner and to admins. Everyone else gets `null`.
+- `can_cancel` is `true` for the owner or an admin, as long as the slot has not passed.
+
+---
+
+## Bookings
+
+### `POST /bookings` 🔒
+
+Books `duration` consecutive hours in a single atomic transaction: either every hour is saved, or none is.
+
+```json
+// request
+{
+  "hall_id": "1204",
+  "date": "2026-03-03",
+  "start_hour": 11,
+  "duration": 3,
+  "purpose": "محاضرة تعويضية لمادة قواعد البيانات"
+}
+
+// 201 response
+{ "message": "تم الحجز بنجاح", "booking_ids": [51, 52, 53] }
+```
+
+**Validation rules**
+
+| Rule | Limit |
+|---|---|
+| Working days | Sunday → Thursday |
+| Opening hours | `FIRST_HOUR` (8) ≤ `start_hour` and `start_hour + duration` ≤ `LAST_HOUR` (19) |
+| Duration | 1 … `MAX_DURATION_HOURS` (4) |
+| Not in the past | The current hour can still be booked |
+| Booking window | Up to the end of the week `MAX_WEEKS_AHEAD` weeks from now |
+| Purpose | Required, at most 300 characters |
+| Conflicts | Any hour already taken → `409` (enforced by a `UNIQUE(hall_id, date, start_time)` constraint) |
+
+### `DELETE /bookings/{booking_id}` 🔒
+
+Cancels **one booked hour**. Only the booking's owner or an admin can do this, and only before the slot has passed.
+
+```json
+{ "message": "تم إلغاء الحجز بنجاح" }
+```
+
+---
+
+## Example with `curl`
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:5000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"teacher@demo.local","password":"teacher123"}' | python -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+
+curl -s http://127.0.0.1:5000/api/halls/1204/schedule -H "Authorization: Bearer $TOKEN"
+```
