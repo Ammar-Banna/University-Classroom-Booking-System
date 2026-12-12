@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="نظام إلكتروني لاستعراض وحجز القاعات الدراسية في جامعة حفر الباطن">
+    <title>تفاصيل القاعة | نظام حجز القاعات</title>
+    <script src="js/auth.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">تخطَّ إلى المحتوى</a>
+
+    <header class="header-container">
+        <a href="index.html" class="header-brand" aria-label="الصفحة الرئيسية">
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/logo_universityhafr.png" alt="شعار جامعة حفر الباطن" class="logo">
+            <img src="https://portal.uhb.edu.sa/ar/Logins/img/logo/vision2030.png" alt="رؤية المملكة 2030" class="logo" id="logo-2030">
+        </a>
+        <nav class="header-nav" aria-label="التنقل الرئيسي">
+            <a href="index.html"><i class="fa-solid fa-house"></i><span>الرئيسية</span></a>
+            <a href="map.html"><i class="fa-solid fa-map-location-dot"></i><span>الخريطة</span></a>
+            <a href="rooms.html" aria-current="page"><i class="fa-solid fa-table-list"></i><span>القاعات</span></a>
+        </nav>
+        <div class="header-action"></div>
+    </header>
+
+    <main id="main-content">
+        <section class="hall-details-container">
+            <h2>تفاصيل القاعة: <span id="hall-title">...</span></h2>
+            <div class="hall-info">
+                <div class="hall-info__facts">
+                    <p><strong><i class="fa-solid fa-users"></i> السعة الاستيعابية:</strong> <span id="hall-capacity">...</span></p>
+                    <p><strong><i class="fa-solid fa-location-dot"></i> الموقع:</strong> <span id="hall-floor">...</span></p>
+                </div>
+                <div class="back-group">
+                    <a class="back-button" href="map.html" title="العودة لخريطة القاعات" aria-label="العودة لخريطة القاعات"><i class="fa-regular fa-map"></i></a>
+                    <a class="back-button" href="rooms.html" title="العودة لجدول القاعات" aria-label="العودة لجدول القاعات"><i class="fa-solid fa-table"></i></a>
+                </div>
+            </div>
+
+            <div class="schedule-nav">
+                <button id="prev-week-btn" type="button" class="btn btn-secondary" disabled title="الأسبوع السابق" aria-label="الأسبوع السابق"><i class="fa-solid fa-chevron-right"></i></button>
+                <div class="schedule-nav__title">
+                    <h3 id="week-title">الأسبوع الحالي</h3>
+                    <span id="week-range" class="schedule-nav__range"></span>
+                </div>
+                <button id="next-week-btn" type="button" class="btn btn-secondary" title="الأسبوع القادم" aria-label="الأسبوع القادم"><i class="fa-solid fa-chevron-left"></i></button>
+            </div>
+
+            <ul class="schedule-legend" aria-label="دليل الألوان">
+                <li><span class="legend-swatch legend-swatch--available"></span> متاح</li>
+                <li><span class="legend-swatch legend-swatch--mine"></span> حجزي (قابل للإلغاء)</li>
+                <li><span class="legend-swatch legend-swatch--booked"></span> محجوز</li>
+                <li><span class="legend-swatch legend-swatch--past"></span> انتهى الوقت</li>
+            </ul>
+
+            <div class="table-scroll">
+                <table class="booking-schedule">
+                    <thead>
+                        <tr id="schedule-head">
+                            <th scope="col">الوقت</th>
+                            <th scope="col">الأحد</th>
+                            <th scope="col">الإثنين</th>
+                            <th scope="col">الثلاثاء</th>
+                            <th scope="col">الأربعاء</th>
+                            <th scope="col">الخميس</th>
+                        </tr>
+                    </thead>
+                    <tbody id="schedule-body"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>جميع الحقوق محفوظة &copy; 2025 جامعة حفر الباطن</p>
+    </footer>
+
+    <script src="js/api.js" defer></script>
+    <script src="js/common.js" defer></script>
+    <script src="js/room-details.js" defer></script>
+</body>
+</html>
