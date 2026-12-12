@@ -143,4 +143,4 @@ pytest -v
 
 ## 📄 License
 
-**© 2025 University of Hafr Al-Batin. All rights reserved.** This is proprietary software. The source is visible for academic review and demonstration only, and it may not be used, copied, modified or distributed without the university's written permission. See [LICENSE](LICENSE).
+**© 2025 Ammar Banna. All rights reserved.** This is proprietary software. The source is visible for review and demonstration only, and it may not be used, copied, modified or distributed without the author's written permission. The university name and logos belong to their owners, and this project is not affiliated with the university. See [LICENSE](LICENSE).

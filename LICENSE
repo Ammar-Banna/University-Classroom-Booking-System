@@ -1,19 +1,20 @@
-Copyright (c) 2025 University of Hafr Al-Batin. All rights reserved.
+Copyright (c) 2025 Ammar Banna. All rights reserved.
 
 This software, including its source code, documentation, designs and data
-files (the "Software"), is proprietary and is the exclusive property of the
-University of Hafr Al-Batin.
+files (the "Software"), is proprietary and is the exclusive property of
+Ammar Banna (the "Owner").
 
 No license is granted to any person to use, copy, modify, merge, publish,
 distribute, sublicense, host, or sell the Software, or any part of it, except
-with the prior written permission of the University of Hafr Al-Batin.
+with the prior written permission of the Owner.
 
-The names, logos and trademarks of the University of Hafr Al-Batin and of
-Saudi Vision 2030 that appear in the Software remain the property of their
-respective owners.
+The source code is made visible in this repository for review and
+demonstration purposes only. Viewing it does not grant any right to reuse it.
 
-The source code is made visible in this repository for academic review and
-demonstration only. Viewing it does not grant any right to reuse it.
+The names and logos of the University of Hafr Al-Batin and of Saudi Vision
+2030 that appear in the Software belong to their respective owners. They are
+used here only to illustrate the intended deployment. This project is an
+independent work and is not affiliated with, or endorsed by, the University.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
