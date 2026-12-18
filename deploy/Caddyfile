@@ -1,0 +1,30 @@
+# Reverse proxy in front of the app: automatic HTTPS, compression, HSTS.
+# Set SITE_ADDRESS to your domain (e.g. rooms.example.edu.sa) for a real
+# Let's Encrypt certificate, or keep ":80" for a plain-HTTP local trial.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Bodies are tiny (< 1 KB); stop large uploads at the edge.
+	request_body {
+		max_size 64KB
+	}
+
+	reverse_proxy app:5000 {
+		health_uri /api/health
+		health_interval 15s
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

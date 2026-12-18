@@ -4,6 +4,9 @@ After a successful login the API returns a signed, time-limited token. The
 frontend sends it back on every protected request in the header::
 
     Authorization: Bearer <token>
+
+Each token carries the user's ``token_version``; logging out bumps it, which
+revokes every token issued before (on all devices).
 """
 from __future__ import annotations
 
@@ -13,19 +16,32 @@ from typing import Callable
 
 from flask import current_app, g, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database import get_db
 from .errors import ApiError
 
 _TOKEN_SALT = "classroom-booking-auth"
 
+# Checked when the e-mail is unknown, so a failed login takes the same time
+# whether or not the account exists (prevents account enumeration by timing).
+_DUMMY_HASH = generate_password_hash("timing-equaliser-not-a-real-password")
+
 
 def _serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt=_TOKEN_SALT)
 
 
-def issue_token(user_id: int) -> str:
-    return _serializer().dumps({"uid": user_id})
+def issue_token(user: sqlite3.Row) -> str:
+    return _serializer().dumps({"uid": user["id"], "v": user["token_version"]})
+
+
+def verify_password(user: sqlite3.Row | None, password: str) -> bool:
+    """Constant-work password check: always runs exactly one hash comparison."""
+    if user is None:
+        check_password_hash(_DUMMY_HASH, password)
+        return False
+    return check_password_hash(user["password_hash"], password)
 
 
 def _user_from_token(token: str) -> sqlite3.Row | None:
@@ -33,10 +49,15 @@ def _user_from_token(token: str) -> sqlite3.Row | None:
         payload = _serializer().loads(token, max_age=current_app.config["TOKEN_MAX_AGE"])
     except (SignatureExpired, BadSignature):
         return None
-    return get_db().execute(
-        "SELECT id, name, email, university_id, role FROM users WHERE id = ?",
+    if not isinstance(payload, dict):
+        return None
+    user = get_db().execute(
+        "SELECT id, name, email, university_id, role, token_version FROM users WHERE id = ?",
         (payload.get("uid"),),
     ).fetchone()
+    if user is None or user["token_version"] != payload.get("v", 0):
+        return None  # account deleted, or the token was revoked by a logout
+    return user
 
 
 def public_user(row: sqlite3.Row) -> dict:

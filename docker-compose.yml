@@ -1,0 +1,66 @@
+# Production stack:  docker compose up -d --build
+# With uptime monitoring:  docker compose --profile monitoring up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env — python -c "import secrets; print(secrets.token_hex(32))"}
+      SEED_DEMO_BOOKINGS: ${SEED_DEMO_BOOKINGS:-0}
+      MAX_FUTURE_HOURS_PER_USER: ${MAX_FUTURE_HOURS_PER_USER:-20}
+      TRUSTED_PROXY_COUNT: 1
+    volumes:
+      - app-data:/data
+    expose:
+      - "5000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Daily consistent backup (14 kept) + data-retention purge, while the app keeps running.
+  backup:
+    build: .
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      SEED_DEMO_BOOKINGS: 0
+    volumes:
+      - app-data:/data
+      - backups:/backups
+    entrypoint: ["sh", "-c", "while true; do flask --app app backup-db --dest /backups --keep 14 && flask --app app purge-old-data --days ${RETENTION_DAYS:-365}; sleep 86400; done"]
+    healthcheck:
+      disable: true
+    depends_on:
+      - app
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+
+  # Optional: self-hosted uptime monitor with alerts (Telegram, e-mail, …).
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - uptime-data:/app/data
+
+volumes:
+  app-data:
+  # Copy off-site regularly:  docker compose cp backup:/backups ./backups
+  backups:
+  caddy-data:
+  uptime-data:

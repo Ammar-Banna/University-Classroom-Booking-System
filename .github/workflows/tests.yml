@@ -22,3 +22,20 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t classroom-booking:ci .
+      - name: Smoke test (health + security headers)
+        run: |
+          docker run -d --name app -p 5000:5000 -e SECRET_KEY=ci-only-secret classroom-booking:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5000/api/health && break; sleep 1; done
+          curl -fsS -D - -o /dev/null http://127.0.0.1:5000/ | tee headers.txt
+          grep -qi '^content-security-policy:' headers.txt
+          grep -qi '^x-content-type-options: nosniff' headers.txt
+      - name: Logs on failure
+        if: failure()
+        run: docker logs app

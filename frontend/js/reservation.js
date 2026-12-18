@@ -2,11 +2,13 @@
  * reservation.js — booking form (reservation.html).
  *
  * Expects the URL: reservation.html?id=<hall>&date=<YYYY-MM-DD>&hour=<8..18>&week=<offset>
+ * Booking rules (closing hour, max duration, quota) come from /api/config so
+ * they are never duplicated in the frontend.
  */
-const LAST_HOUR = 19; // must match Config.LAST_HOUR on the backend
-const MAX_DURATION = 4; // must match Config.MAX_DURATION_HOURS
+const DURATION_LABELS = { 1: 'ساعة واحدة', 2: 'ساعتان' };
+const durationLabel = (n) => DURATION_LABELS[n] || `${n} ساعات`;
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     const user = Session.user;
     if (!user) return; // auth.js already redirected
 
@@ -20,6 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('booking-form');
     const durationSelect = document.getElementById('duration');
     const timeElem = document.getElementById('booking-time');
+    const purposeInput = document.getElementById('purpose');
+    const purposeError = document.getElementById('purpose-error');
+    const purposeCounter = document.getElementById('purpose-counter');
+    const quotaInfo = document.getElementById('quota-info');
     const submitButton = form.querySelector('button[type="submit"]');
 
     if (!hallId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || Number.isNaN(startHour)) {
@@ -34,23 +40,64 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('student-id').value = user.university_id;
     document.getElementById('cancel-btn').href = detailsUrl;
 
-    // Only offer durations that end before closing time.
-    const maxDuration = Math.max(1, Math.min(MAX_DURATION, LAST_HOUR - startHour));
-    const labels = { 1: 'ساعة واحدة', 2: 'ساعتان', 3: '3 ساعات', 4: '4 ساعات' };
+    // Rules and the user's remaining quota are independent: fetch in parallel.
+    const [rulesResult, meResult] = await Promise.allSettled([getBookingRules(), apiFetch('/api/auth/me')]);
+    const rules = rulesResult.status === 'fulfilled' ? rulesResult.value : { last_hour: 19, max_duration_hours: 4, max_purpose_length: 300 };
+    const quota = meResult.status === 'fulfilled' ? meResult.value.booking_quota : null;
+
+    // --- Duration: only offer what ends before closing time and fits the quota.
+    let maxDuration = Math.max(1, Math.min(rules.max_duration_hours, rules.last_hour - startHour));
+    if (quota && quota.limit !== null) {
+        maxDuration = Math.max(1, Math.min(maxDuration, quota.remaining));
+    }
     durationSelect.innerHTML = Array.from({ length: maxDuration }, (_, i) => i + 1)
-        .map((n) => `<option value="${n}">${labels[n]}</option>`)
+        .map((n) => `<option value="${n}">${durationLabel(n)}</option>`)
         .join('');
 
     const updateTime = () => {
-        const duration = Number(durationSelect.value);
-        timeElem.textContent = formatTimeRange(startHour, duration);
+        timeElem.textContent = formatTimeRange(startHour, Number(durationSelect.value));
     };
     durationSelect.addEventListener('change', updateTime);
     updateTime();
 
+    // --- Quota notice
+    if (quota && quota.limit !== null) {
+        quotaInfo.hidden = false;
+        if (quota.remaining <= 0) {
+            quotaInfo.classList.add('quota-info--empty');
+            quotaInfo.textContent = `استنفدت الحد الأقصى (${quota.limit} ساعة من الحجوزات القادمة). ألغِ حجزًا قائمًا لتتمكن من الحجز.`;
+            submitButton.disabled = true;
+        } else {
+            quotaInfo.textContent = `رصيدك المتاح: ${quota.remaining} من ${quota.limit} ساعة للحجوزات القادمة.`;
+        }
+    }
+
+    // --- Purpose: live counter + inline validation
+    const maxLength = rules.max_purpose_length;
+    purposeInput.maxLength = maxLength;
+    const validatePurpose = ({ show }) => {
+        const length = purposeInput.value.trim().length;
+        purposeCounter.textContent = `${purposeInput.value.length} / ${maxLength}`;
+        purposeCounter.classList.toggle('char-counter--near', purposeInput.value.length > maxLength * 0.9);
+        const message = length === 0 ? 'الرجاء كتابة الغرض من الحجز.' : '';
+        if (show || !message) {
+            purposeError.textContent = message;
+            purposeInput.setAttribute('aria-invalid', String(Boolean(message)));
+        }
+        return !message;
+    };
+    purposeInput.addEventListener('input', () => validatePurpose({ show: false }));
+    purposeInput.addEventListener('blur', () => validatePurpose({ show: true }));
+    validatePurpose({ show: false });
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!validatePurpose({ show: true })) {
+            purposeInput.focus();
+            return;
+        }
         submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
 
         try {
             await apiFetch('/api/bookings', {
@@ -60,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     date,
                     start_hour: startHour,
                     duration: Number(durationSelect.value),
-                    purpose: document.getElementById('purpose').value.trim(),
+                    purpose: purposeInput.value.trim(),
                 },
             });
             setFlash(`تم تأكيد حجزك لقاعة ${hallId} بنجاح!`);
@@ -68,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             if (error.status !== 401) showNote(error.message, 'error');
             submitButton.disabled = false;
+            submitButton.removeAttribute('aria-busy');
         }
     });
 });

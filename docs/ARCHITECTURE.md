@@ -16,7 +16,7 @@ flowchart LR
     end
 ```
 
-The Flask server serves the **frontend** and the **API** from the same origin, so the system needs nothing beyond `python app.py`.
+The Flask server serves the **frontend** and the **API** from the same origin, so development needs nothing beyond `python app.py`. In production the same app runs under Gunicorn behind Caddy (see [Deployment](#deployment)).
 
 ## Repository layout
 
@@ -28,25 +28,35 @@ The Flask server serves the **frontend** and the **API** from the same origin, s
 │   │   ├── __init__.py           # create_app() application factory
 │   │   ├── config.py             # Settings + booking rules (env-overridable)
 │   │   ├── api.py                # REST endpoints (/api/*)
-│   │   ├── auth.py               # Token issue/verify, @login_required
-│   │   ├── database.py           # Connections, init-db, seeding
+│   │   ├── auth.py               # Token issue/verify/revoke, constant-time login, @login_required
+│   │   ├── database.py           # WAL connections, migrations, init/backup/purge commands
+│   │   ├── restore.py            # Standalone restore tool (works when the live DB is corrupt)
+│   │   ├── ratelimit.py          # Fixed-window limits shared by all workers (SQLite)
+│   │   ├── security.py           # Security headers/CSP, proxy handling, secret key
+│   │   ├── observability.py      # JSON logs, request ids, slow-request warnings
 │   │   ├── scheduling.py         # Week / slot helpers (no Flask, easy to test)
 │   │   ├── errors.py             # JSON error handling
 │   │   ├── time_utils.py         # Single source of "now" (freezable in tests)
 │   │   ├── schema.sql            # Database schema
 │   │   └── seed_data.py          # Halls + demo accounts + demo bookings
-│   ├── tests/                    # pytest suite
+│   ├── tests/                    # pytest suite (API, security, operations)
+│   ├── wsgi.py + gunicorn.conf.py
 │   └── requirements*.txt
 ├── frontend/
 │   ├── *.html                    # index, login, map, rooms, room-details, reservation
-│   ├── css/style.css             # Single stylesheet with design tokens
+│   ├── css/                      # style.css (design tokens) + fonts.css + generated icons.css
+│   ├── fonts/                    # Self-hosted Tajawal (OFL)
 │   ├── js/
 │   │   ├── api.js                # Session, apiFetch(), formatting, escapeHtml()
 │   │   ├── auth.js               # Redirects guests away from protected pages
 │   │   ├── common.js             # Toasts, header, tabs, data-href links
 │   │   └── <page>.js             # One script per page
-│   └── img/                      # Floor plans + home page artwork
-└── docs/                         # API reference, architecture, screenshots
+│   └── img/                      # Floor plans + artwork (WebP), brand/ logo
+├── deploy/Caddyfile              # HTTPS reverse proxy
+├── Dockerfile · docker-compose.yml
+├── loadtest/                     # Locust + worst-day contention script
+├── tools/build_icons.py          # Regenerates css/icons.css
+└── docs/                         # API, architecture, production readiness, screenshots
 ```
 
 ## Data model
@@ -64,6 +74,7 @@ erDiagram
         text password_hash
         text university_id UK
         text role "teacher | admin"
+        int token_version "bumped on logout"
     }
     halls {
         text id PK
@@ -89,13 +100,22 @@ erDiagram
         text action
         text timestamp
     }
+    rate_limits {
+        text key PK "sha256 of scope + subject"
+        int window_start
+        int count
+    }
 ```
+
+The schema version lives in `PRAGMA user_version`. On start-up the app applies any missing migrations inside one `BEGIN IMMEDIATE` transaction, so several workers starting together cannot race.
 
 **Key decisions**
 
 - **One row per booked hour.** This makes checking for conflicts trivial. `UNIQUE(hall_id, date, start_time)` lets the database itself prevent double bookings, even when two requests arrive at the same time.
 - **24-hour times in storage.** The 12-hour labels (`01:00` = 1 PM) are produced only by the frontend. Storing 12-hour times caused afternoon bookings to collide with morning ones in the original version.
 - **The server decides slot state.** The schedule endpoint returns `available`, `booked` or `past`, plus `can_cancel`, so the UI and the API can never disagree.
+- **SQLite in WAL mode** with a 15 s busy timeout: readers never block the single writer. Writes are short transactions, so one database file comfortably serves a single university (see the measured limits in [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md)).
+- **Quota check + insert are atomic.** `BEGIN IMMEDIATE` takes the write lock before counting the user's hours, so 12 parallel requests cannot squeeze past the limit.
 
 ## Booking flow
 
@@ -129,10 +149,37 @@ sequenceDiagram
 
 | Concern | Measure |
 |---|---|
-| Passwords | Salted hashes (`werkzeug.security`); never returned by the API |
-| Authentication | `itsdangerous` signed tokens with an expiry, sent as a Bearer header |
+| Passwords | Salted scrypt hashes (`werkzeug.security`); never returned by the API |
+| Authentication | `itsdangerous` signed tokens with an expiry, sent as a Bearer header. Tokens carry `token_version`; logout bumps it, revoking every token |
+| Brute force | Per-IP, per-account+IP (lockout) and per-account (distributed) limits; failed logins for unknown accounts take the same time (dummy hash) |
+| Abuse | Write rate limit per user, booking quota, 16 KB body cap (64 KB at the proxy) |
+| Client IPs | `X-Forwarded-For` is trusted only for `TRUSTED_PROXY_COUNT` hops (ProxyFix), so it cannot be spoofed to dodge limits |
+| Browser hardening | Strict CSP (`script-src 'self'`, no third-party origins), `frame-ancestors 'none'`, nosniff, Referrer-Policy, Permissions-Policy, COOP, HSTS at the proxy |
 | Authorization | Bookings are always created for the signed-in user. Only the owner or an admin can cancel |
 | Double booking | Database `UNIQUE` constraint + atomic transaction |
 | XSS | Every value that comes from users goes through `escapeHtml()` before it is inserted into HTML |
 | Path traversal | Static files are served with `send_from_directory` |
-| Secrets | `SECRET_KEY` comes from the environment. The database is generated, never committed |
+| Secrets | `SECRET_KEY` comes from the environment, or is generated once into a 0600 file next to the database. The database is generated, never committed |
+| Privacy | No third-party requests (fonts, icons, images self-hosted). Logs hold no bodies, query strings, IPs, emails or tokens |
+
+## Deployment
+
+```mermaid
+flowchart LR
+    U[Browsers] -- HTTPS --> C[Caddy<br/>TLS · gzip/zstd · HSTS · 64 KB cap]
+    C -- HTTP --> G[Gunicorn<br/>N processes × 4 threads]
+    G --> D[(SQLite WAL<br/>app-data volume)]
+    B[backup sidecar<br/>daily, verified, keep 14] --> D
+    B --> V[(backups volume)]
+    K[Uptime Kuma<br/>optional] -. /api/health .-> C
+```
+
+- **Containers:** the app runs as a non-root user (uid 10001) with a health check. `restart: unless-stopped` brings it back after a crash (measured: ~2 s).
+- **Backups:** `backup-db` uses SQLite's online backup API, then runs `PRAGMA integrity_check` on the copy before keeping it. Restore with `python -m classroom_booking.restore`, which also works when the live database is corrupt (drill performed: corrupt DB → restore → healthy, data as of the last backup).
+- **Retention:** `purge-old-data` deletes past bookings and logs older than `RETENTION_DAYS`.
+
+## Observability
+
+- One JSON log line per API request: `request_id`, method, path, status, `duration_ms`, `user_id`. Slow requests (`SLOW_REQUEST_MS`) are logged as warnings, 5xx as errors.
+- `duration_ms` measures time **inside** the app. Time spent waiting for a free worker appears only in Caddy's access log `duration`. Watch both when diagnosing load.
+- `/api/health` checks the database, so monitors detect a broken volume, not just a running process.

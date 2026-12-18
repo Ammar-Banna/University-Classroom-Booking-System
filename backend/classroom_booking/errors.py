@@ -2,20 +2,25 @@
 from __future__ import annotations
 
 from flask import Flask, jsonify, request
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 
 class ApiError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, headers: dict | None = None):
         super().__init__(message)
         self.message = message
         self.status = status
+        self.headers = headers or {}
 
 
 def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ApiError)
     def handle_api_error(err: ApiError):
-        return jsonify({"error": err.message}), err.status
+        return jsonify({"error": err.message}), err.status, err.headers
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_too_large(err: RequestEntityTooLarge):
+        return jsonify({"error": "حجم الطلب أكبر من المسموح"}), 413
 
     @app.errorhandler(HTTPException)
     def handle_http_error(err: HTTPException):
@@ -28,5 +33,6 @@ def register_error_handlers(app: Flask) -> None:
     def handle_unexpected(err: Exception):
         if isinstance(err, HTTPException):
             return handle_http_error(err)
-        app.logger.exception("Unhandled error")
+        # The traceback goes to the server log; the client never sees internals.
+        app.logger.exception("unhandled_error")
         return jsonify({"error": "حدث خطأ غير متوقع في الخادم"}), 500

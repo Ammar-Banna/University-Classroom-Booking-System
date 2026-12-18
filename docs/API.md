@@ -6,7 +6,9 @@ Base URL: `http://127.0.0.1:5000/api`. Every request and response body is JSON.
 
 | Topic | Rule |
 |---|---|
-| **Authentication** | Send `Authorization: Bearer <token>`. You get the token from `POST /auth/login`, and it stays valid for 8 hours (`TOKEN_MAX_AGE`). |
+| **Authentication** | Send `Authorization: Bearer <token>`. You get the token from `POST /auth/login`. It stays valid for 8 hours (`TOKEN_MAX_AGE`) or until `POST /auth/logout`. |
+| **Request size** | Bodies over 16 KB are rejected with `413`. |
+| **Tracing** | Every response carries `X-Request-ID` (it echoes yours if it is up to 64 letters, digits or dashes). Quote it when you report a problem: it matches the server log line. |
 | **Errors** | Every error has the same shape: `{"error": "<Arabic message>"}`, with a matching HTTP status. |
 | **Dates** | ISO `YYYY-MM-DD`. |
 | **Hours** | Integers on the 24-hour clock (`8` … `18`). Slot `13` means 13:00–14:00. |
@@ -20,16 +22,34 @@ Base URL: `http://127.0.0.1:5000/api`. Every request and response body is JSON.
 | `400` | Validation error, such as a past slot, a weekend day or a duration that is too long |
 | `401` | Token missing, invalid or expired |
 | `403` | Signed in, but not allowed (for example, cancelling someone else's booking) |
-| `404` | Hall or booking not found |
-| `409` | At least one of the requested hours is already booked |
+| `404` | Hall or booking not found (or already cancelled) |
+| `409` | A requested hour is already booked, or the booking would exceed the teacher's quota |
+| `413` | Request body too large |
+| `429` | Too many requests. Wait for the number of seconds in the `Retry-After` header |
+| `503` | `GET /health` only: the database is unreachable |
 
 ---
 
 ## Health
 
 ### `GET /health`
+Checks the database too, so load balancers and monitors see real failures.
 ```json
-{ "status": "ok" }
+{ "status": "ok", "database": "ok" }          // 200
+{ "status": "error", "database": "unavailable" } // 503
+```
+
+### `GET /config`
+The booking rules, so clients never hard-code them. Cached for 5 minutes.
+```json
+{
+  "first_hour": 8,
+  "last_hour": 19,
+  "max_duration_hours": 4,
+  "max_weeks_ahead": 3,
+  "max_future_hours_per_user": 20,
+  "max_purpose_length": 300
+}
 ```
 
 ---
@@ -55,17 +75,37 @@ Base URL: `http://127.0.0.1:5000/api`. Every request and response body is JSON.
 }
 ```
 
-The email is not case-sensitive. A wrong email or password returns `401`.
+The email is not case-sensitive. A wrong email or password returns `401`, and takes the same time whether or not the account exists (no account enumeration).
+
+**Brute-force protection** (per 15-minute window, all configurable):
+
+| Limit | Default | Result |
+|---|---|---|
+| Attempts from one IP | 100 | `429` |
+| Failed attempts for one account from one IP | 5 | `429` (lockout; a successful login resets it) |
+| Failed attempts for one account from all IPs | 25 | `429` (stops distributed guessing) |
+
+### `POST /auth/logout` 🔒
+Revokes **every** token issued to the user so far (all devices).
+```json
+{ "message": "تم تسجيل الخروج" }
+```
 
 ### `GET /auth/me` 🔒
-Returns `{ "user": { ... } }` for the token's owner.
+Returns the token's owner and their booking quota. `limit` and `remaining` are `null` for admins (unlimited).
+```json
+{
+  "user": { "id": 1, "name": "…", "email": "…", "university_id": "…", "role": "teacher" },
+  "booking_quota": { "used": 6, "limit": 20, "remaining": 14 }
+}
+```
 
 ---
 
 ## Halls
 
 ### `GET /halls`
-A public list of halls, sorted by corridor and then by number.
+A public list of halls, sorted by corridor and then by number. Sent with `Cache-Control: public, max-age=300` and an `ETag`; send `If-None-Match` to get a bodiless `304` when nothing changed.
 ```json
 { "halls": [ { "id": "304", "capacity": 50, "corridor": 300, "floor": "G" }, ... ] }
 ```
@@ -155,10 +195,12 @@ Books `duration` consecutive hours in a single atomic transaction: either every 
 | Booking window | Up to the end of the week `MAX_WEEKS_AHEAD` weeks from now |
 | Purpose | Required, at most 300 characters |
 | Conflicts | Any hour already taken → `409` (enforced by a `UNIQUE(hall_id, date, start_time)` constraint) |
+| Quota | A teacher may hold at most `MAX_FUTURE_HOURS_PER_USER` (20) upcoming hours → `409`. Checked and written in one `BEGIN IMMEDIATE` transaction, so parallel requests cannot exceed it. Admins are exempt |
+| Rate limit | At most 30 bookings/cancellations per user per minute → `429` |
 
 ### `DELETE /bookings/{booking_id}` 🔒
 
-Cancels **one booked hour**. Only the booking's owner or an admin can do this, and only before the slot has passed.
+Cancels **one booked hour**. Only the booking's owner or an admin can do this, and only before the slot has passed. Cancelling twice (e.g. from two tabs) returns `404` the second time.
 
 ```json
 { "message": "تم إلغاء الحجز بنجاح" }

@@ -26,7 +26,7 @@ def slot(data, date, hour):
 
 # --- Health & frontend ------------------------------------------------------
 def test_health(client):
-    assert client.get("/api/health").get_json() == {"status": "ok"}
+    assert client.get("/api/health").get_json() == {"status": "ok", "database": "ok"}
 
 
 def test_frontend_is_served(client):
