@@ -12,7 +12,7 @@
 ![RTL](https://img.shields.io/badge/UI-Arabic_RTL-8c321e)
 ![License](https://img.shields.io/badge/License-All_Rights_Reserved-red)
 
-[العربية](README.ar.md) · [API Reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md)
+[العربية](README.ar.md) · [API Reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Production readiness](docs/PRODUCTION-READINESS.md)
 
 <img src="docs/screenshots/room-schedule.png" alt="Weekly schedule of a classroom" width="820">
 
@@ -29,8 +29,13 @@
 | 📅 | **Weekly schedule** | Sunday → Thursday, 08:00–19:00. You can browse the current week and the next 3 |
 | ⚡ | **Instant booking** | Book 1–4 consecutive hours with a purpose. Conflicts are rejected atomically |
 | ↩️ | **Cancellation** | Owners cancel their own bookings. Admins can cancel any booking |
-| 🔐 | **Secure accounts** | Hashed passwords, signed expiring tokens, server-side permission checks |
-| 📱 | **Responsive & accessible** | Works on mobile. Keyboard focus styles, a skip link and ARIA tabs |
+| 🔍 | **Search & filters** | Find a room by number or corridor, filter by capacity, jump back to recently viewed rooms |
+| 🔐 | **Secure accounts** | Hashed passwords, signed expiring tokens revoked on logout, server-side permission checks |
+| 🛡️ | **Abuse protection** | Login lockout and rate limits, per-teacher booking quota, strict security headers (CSP) |
+| 🚦 | **Built for peak load** | Load-tested with 600 concurrent users (zero errors). When 200 users race for one slot, exactly one wins |
+| 🔒 | **Private by design** | No third-party requests: fonts, icons and images are self-hosted; no trackers |
+| ♿ | **Accessible** | WCAG AA contrast, keyboard-friendly tabs and dialogs, labelled slots. axe-core: 0 violations |
+| 📱 | **Responsive** | Works on mobile, with 44 px touch targets and an offline banner |
 
 ## 📸 Screenshots
 
@@ -84,8 +89,28 @@ Open **http://127.0.0.1:5000**. The SQLite database is created and filled with d
 ```bash
 flask --app app init-db             # reset the database (with demo bookings)
 flask --app app init-db --no-demo   # reset without sample bookings
-pip install -r requirements-dev.txt && pytest -v   # run the test suite
+flask --app app backup-db --dest ../backups       # consistent online backup
+flask --app app purge-old-data --days 365         # data-retention clean-up
+python -m classroom_booking.restore BACKUP_FILE   # restore (works even if the live DB is corrupt)
+pip install -r requirements-dev.txt && pytest -v  # run the test suite
 ```
+
+## 🐳 Production deployment (Docker)
+
+```bash
+cp .env.example .env    # then set SECRET_KEY (required) and SITE_ADDRESS (your domain → automatic HTTPS)
+docker compose up -d --build
+docker compose --profile monitoring up -d   # optional: Uptime Kuma on 127.0.0.1:3001
+```
+
+| Service | Role |
+|---|---|
+| `caddy` | HTTPS (automatic certificates), compression, HSTS, request-size cap, health checks |
+| `app` | Gunicorn (multi-process) running the Flask app as a non-root user; SQLite in WAL mode on the `app-data` volume |
+| `backup` | Daily verified backup (14 kept) and data-retention purge |
+| `uptime-kuma` | Optional uptime monitoring and alerts |
+
+Copy the `backups` volume off the server regularly. The full checklist, measured limits and known risks are in **[docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md)**.
 
 ## ⚙️ Configuration
 
@@ -99,15 +124,21 @@ You configure everything with environment variables. See [`.env.example`](.env.e
 | `DATABASE_PATH` | `backend/instance/database.db` | Location of the SQLite file |
 | `SEED_DEMO_BOOKINGS` | `1` | Adds sample bookings when the database is created |
 | `TOKEN_MAX_AGE` | `28800` | How long a session lasts, in seconds |
+| `MAX_FUTURE_HOURS_PER_USER` | `20` | Upcoming booked hours a teacher may hold (admins: unlimited) |
+| `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies whose `X-Forwarded-For` is trusted (`1` behind Caddy) |
+| `LOGIN_*`, `WRITE_LIMIT_*` | see `.env.example` | Brute-force lockout and rate limits |
 
-The booking rules (opening hours, maximum duration, how many weeks ahead you can book) are in [`backend/classroom_booking/config.py`](backend/classroom_booking/config.py).
+The booking rules (opening hours, maximum duration, how many weeks ahead you can book) are in [`backend/classroom_booking/config.py`](backend/classroom_booking/config.py), and the frontend reads them from `GET /api/config`.
 
 ## 🧱 Tech stack & structure
 
 ```
 backend/    Flask REST API + static file server (application factory, blueprint, pytest)
 frontend/   Plain HTML / CSS / JavaScript, Arabic right-to-left (RTL), no build step
-docs/       API reference, architecture diagrams, screenshots
+deploy/     Caddyfile (HTTPS reverse proxy)
+loadtest/   Locust scenarios + "worst day" contention script
+tools/      Asset generators (icon subset)
+docs/       API reference, architecture, production readiness, screenshots
 ```
 
 ```mermaid
@@ -121,7 +152,9 @@ Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data model, the bo
 
 ## 🧪 Testing
 
-The suite has **29 tests** covering authentication, permissions, validation, double-booking protection, the week logic and regressions. It runs on every push through GitHub Actions on Python 3.10, 3.12 and 3.13.
+The suite has **70 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
+
+Load tests live in [`loadtest/`](loadtest/) (`pip install -r loadtest/requirements.txt`).
 
 ```bash
 cd backend

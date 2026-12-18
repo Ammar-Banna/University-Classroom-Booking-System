@@ -105,7 +105,7 @@ async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQ
             throw new ApiError('استغرق الخادم وقتًا أطول من المعتاد. تحقق من الاتصال ثم أعد المحاولة.', 0);
         }
         if (!navigator.onLine) {
-            throw new ApiError('لا يوجد اتصال بالإنترنت. سيتم استخدام البيانات بعد عودة الاتصال.', 0);
+            throw new ApiError('لا يوجد اتصال بالإنترنت. أعد المحاولة بعد عودة الاتصال.', 0);
         }
         throw new ApiError('تعذّر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.', 0);
     } finally {
@@ -121,7 +121,9 @@ async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQ
         throw new ApiError(data.error || 'Unauthorized', 401);
     }
     if (response.status === 429) {
-        throw new ApiError((data.error || 'طلبات كثيرة في وقت قصير.') + retryAfterHint(response), 429);
+        const message = data.error || 'طلبات كثيرة في وقت قصير.';
+        // Add the wait time unless the server message already states it.
+        throw new ApiError(/بعد \d/.test(message) ? message : message + retryAfterHint(response), 429);
     }
     if (response.status === 413) {
         throw new ApiError(data.error || 'حجم البيانات المرسلة أكبر من المسموح.', 413);
