@@ -23,19 +23,23 @@
     --color-primary: #f1c68e;         /* primary buttons */
     --color-primary-hover: #d8a96e;
     --color-brand: #8c321e;           /* brick red */
-    --color-success: #4caf50;
-    --color-success-hover: #66bb6a;
-    --color-warning: #f0ad4e;
-    --color-warning-hover: #ec971f;
-    --color-danger: #e5534b;
-    --color-booked: #6c757d;
+    /* Status colours: every text/background pair is ≥ 4.5:1 (WCAG AA). */
+    --color-success: #2e7d32;         /* white text 5.1:1 */
+    --color-success-hover: #256b29;
+    --color-warning: #f0ad4e;         /* dark text 9.0:1 */
+    --color-warning-hover: #ffb74d;
+    --color-on-warning: #2b1303;
+    --color-danger: #c62828;          /* white text 5.6:1 */
+    --color-danger-hover: #b71c1c;
+    --color-booked: #5a6268;          /* light text 5.9:1 */
 
     --radius-sm: 6px;
     --radius-md: 15px;
     --radius-pill: 999px;
     --shadow-card: 0 8px 32px 0 #0000005e;
     --font-main: 'Tajawal', system-ui, sans-serif;
-    --transition: 0.25s ease;
+    --transition: 0.2s ease;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------------------------------------------------------------------
@@ -58,12 +62,11 @@ body {
     flex-direction: column;
     font-family: var(--font-main);
     color: var(--color-text);
+    /* Local gradient instead of a hot-linked photo: no third-party request. */
     background-image:
-        linear-gradient(#2b1303b3, #2b1303e6),
-        url('https://saudipedia.com/saudipedia/uploads/images/2025/05/05/195668.jpg');
-    background-size: cover;
-    background-position: top;
-    background-repeat: no-repeat;
+        radial-gradient(ellipse at 85% -10%, #8c321e73, transparent 55%),
+        radial-gradient(ellipse at 0% 110%, #ffc10726, transparent 50%),
+        linear-gradient(160deg, #4a2c17, #2b1303 70%);
     background-attachment: fixed;
 }
 
@@ -146,11 +149,27 @@ textarea {
 .header-brand {
     display: flex;
     align-items: center;
-    gap: 30px;
+    gap: 12px;
 }
 
 .logo {
-    height: 70px;
+    width: 56px;
+    height: 56px;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text);
+}
+
+.brand-text small {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
 }
 
 .header-nav {
@@ -224,6 +243,18 @@ footer p {
     font-size: 0.9rem;
 }
 
+.footer-links {
+    margin-top: 6px;
+    font-size: 0.85rem;
+}
+
+.footer-links a {
+    display: inline-block;
+    padding: 6px 4px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 /* ---------------------------------------------------------------------
    4. Shared components
    --------------------------------------------------------------------- */
@@ -237,6 +268,14 @@ footer p {
     cursor: pointer;
     font-size: 1rem;
     transition: background-color var(--transition), color var(--transition), transform var(--transition);
+}
+
+.btn:active:not(:disabled),
+.hall-item__btn:active,
+.btn-book-slot:active,
+.btn-cancel-slot:active:not(:disabled),
+.header-icon:active {
+    transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -339,6 +378,10 @@ textarea.form-control {
     color: var(--color-accent);
     font-weight: 700;
     border-bottom-color: var(--color-accent);
+}
+
+.tabs-nav__tabs {
+    display: flex;
 }
 
 .tab-content {
@@ -685,6 +728,9 @@ textarea.form-control {
 }
 
 .hall-item__btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     padding: 6px 16px;
     border-radius: 20px;
     background-color: var(--color-success);
@@ -707,7 +753,7 @@ textarea.form-control {
     text-align: center;
 }
 
-.hall-details-container h2 {
+.hall-details-container h1 {
     margin: 0 0 25px;
     font-size: 2.2rem;
     color: var(--color-accent);
@@ -749,8 +795,9 @@ textarea.form-control {
     padding: 0;
 }
 
-.schedule-nav h3 {
+.schedule-nav h2 {
     margin: 0;
+    font-size: 1.2rem;
     color: var(--color-accent);
 }
 
@@ -795,6 +842,7 @@ textarea.form-control {
 }
 
 .booking-schedule {
+    font-variant-numeric: tabular-nums;
     width: 100%;
     min-width: 640px;
     border-collapse: collapse;
@@ -834,7 +882,6 @@ textarea.form-control {
 .slot--past {
     background-color: #6c757d33;
     color: #adb5bd;
-    font-style: italic;
     cursor: not-allowed;
 }
 
@@ -848,8 +895,12 @@ textarea.form-control {
 
 .btn-book-slot,
 .btn-cancel-slot {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     width: 100%;
+    min-height: 44px;
     padding: 8px 10px;
     border: none;
     border-radius: 5px;
@@ -869,6 +920,7 @@ textarea.form-control {
 
 .btn-cancel-slot {
     background-color: var(--color-warning);
+    color: var(--color-on-warning);
     font-size: 0.8rem;
     line-height: 1.4;
 }
@@ -880,10 +932,11 @@ textarea.form-control {
 /* An admin cancelling someone else's booking */
 .btn-cancel-slot--admin {
     background-color: var(--color-danger);
+    color: #fff;
 }
 
 .btn-cancel-slot--admin:hover {
-    background-color: #c9433b;
+    background-color: var(--color-danger-hover);
 }
 
 /* ---------------------------------------------------------------------
@@ -895,7 +948,7 @@ textarea.form-control {
     padding: 40px;
 }
 
-.booking-container h2 {
+.booking-container h1 {
     margin: 0 0 30px;
     text-align: center;
     font-size: 2rem;
@@ -945,13 +998,13 @@ textarea.form-control {
 .floor-map--f1 {
     max-width: 884px;
     aspect-ratio: 884 / 1927;
-    background-image: url('../img/F1.png');
+    background-image: url('../img/F1.webp');
 }
 
 .floor-map--g {
     max-width: 905px;
     aspect-ratio: 905 / 1560;
-    background-image: url('../img/G.png');
+    background-image: url('../img/G.webp');
 }
 
 /* Room hot-spots; their position/size/shape are set inline per room */
@@ -974,6 +1027,294 @@ textarea.form-control {
 .rotated-lab {
     transform-origin: center;
     transform: rotate(-45deg);
+}
+
+/* ---------------------------------------------------------------------
+   9b. Feedback & utility components
+   --------------------------------------------------------------------- */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Offline banner (common.js) */
+.offline-banner {
+    position: sticky;
+    top: 0;
+    z-index: 1100;
+    padding: 10px 16px;
+    background-color: var(--color-warning);
+    color: var(--color-on-warning);
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Loading skeletons: same footprint as the real content (no layout shift) */
+.skeleton {
+    display: block;
+    height: 1.1em;
+    min-height: 28px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #ffffff12 25%, #ffffff26 50%, #ffffff12 75%) 0 0 / 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton--short {
+    width: 70%;
+    margin-inline: auto;
+}
+
+.hall-item--skeleton {
+    min-height: 66px;
+}
+
+.hall-item--skeleton .skeleton {
+    width: 100%;
+}
+
+@keyframes skeleton-shimmer {
+    to { background-position: -200% 0; }
+}
+
+/* Long names never break the grid: truncated, full text in title="" */
+.slot__name {
+    display: block;
+    max-width: 14ch;
+    margin-inline: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-cancel-slot .slot__name {
+    font-weight: 400;
+}
+
+/* Confirmation dialog (confirmDialog in common.js) */
+.dialog {
+    width: min(92vw, 420px);
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: #2b1303;
+    color: var(--color-text);
+    box-shadow: var(--shadow-card);
+    text-align: right;
+}
+
+.dialog[open] {
+    animation: dialog-in 0.2s var(--ease-out);
+}
+
+.dialog::backdrop {
+    background-color: #000000a6;
+    backdrop-filter: blur(2px);
+}
+
+.dialog__title {
+    margin: 0 0 8px;
+    font-size: 1.3rem;
+    color: var(--color-accent);
+}
+
+.dialog__message {
+    margin: 0 0 20px;
+    line-height: 1.7;
+    color: var(--color-text-muted);
+}
+
+.dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.dialog__actions .btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 10px 18px;
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
+.btn-danger {
+    padding: 12px 24px;
+    background-color: var(--color-danger);
+    color: #fff;
+    font-weight: 700;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background-color: var(--color-danger-hover);
+}
+
+.btn-retry {
+    margin-inline-start: 12px;
+    padding: 6px 16px;
+    min-height: 44px;
+}
+
+/* Form helpers (reservation.html) */
+.field-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 1.6em;
+    margin-top: 6px;
+    font-size: 0.85rem;
+}
+
+.field-error {
+    color: #ffb4ab;
+    font-weight: 700;
+}
+
+.char-counter {
+    margin-inline-start: auto;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.char-counter--near {
+    color: var(--color-accent);
+}
+
+.form-control[aria-invalid='true'] {
+    border-color: #ffb4ab;
+    box-shadow: 0 0 0 2px #ffb4ab80;
+}
+
+.quota-info {
+    margin: 12px 0 0;
+    font-size: 0.95rem;
+    color: var(--color-text-muted);
+}
+
+.quota-info--empty {
+    color: #ffb4ab;
+    font-weight: 700;
+}
+
+/* Rooms toolbar (rooms.html) */
+.halls-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.search-field {
+    position: relative;
+    flex: 1 1 260px;
+}
+
+.search-field i {
+    position: absolute;
+    top: 50%;
+    right: 18px;
+    color: #555;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.search-field .form-control {
+    padding-right: 46px;
+}
+
+.capacity-filter {
+    flex: 0 1 200px;
+    width: auto;
+}
+
+.search-status {
+    min-height: 1.4em;
+    margin: 0 0 12px;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.recent-halls {
+    margin-bottom: 20px;
+}
+
+.halls-container .recent-halls__title {
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+    color: var(--color-text-muted);
+}
+
+.recent-halls__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background-color: #ffffff0d;
+    transition: background-color var(--transition);
+}
+
+.chip:hover {
+    background-color: var(--color-border-soft);
+}
+
+/* While searching, every floor is listed at once */
+.tab-content.is-forced {
+    display: block;
+}
+
+.halls-container.is-filtering .tab-content + .tab-content {
+    margin-top: 32px;
+}
+
+/* Privacy page */
+.prose {
+    width: 100%;
+    max-width: 760px;
+    padding: 32px;
+    line-height: 1.9;
+}
+
+.prose h1 {
+    margin-top: 0;
+    color: var(--color-accent);
+}
+
+.prose h2 {
+    margin: 28px 0 8px;
+    font-size: 1.25rem;
+    color: var(--color-accent);
+}
+
+.prose__note {
+    padding: 12px 16px;
+    border: 1px solid #ffc1074d;
+    border-radius: 10px;
+    background-color: #00000033;
 }
 
 /* ---------------------------------------------------------------------
@@ -1005,12 +1346,13 @@ textarea.form-control {
         gap: 10px;
     }
 
-    #logo-2030,
+    .brand-text,
     .user-menu__name {
         display: none;
     }
 
     .logo {
+        width: 46px;
         height: 46px;
     }
 
@@ -1074,7 +1416,7 @@ textarea.form-control {
         padding: 20px 12px;
     }
 
-    .hall-details-container h2 {
+    .hall-details-container h1 {
         font-size: 1.5rem;
     }
 
@@ -1094,7 +1436,7 @@ textarea.form-control {
         padding: 25px;
     }
 
-    .booking-container h2 {
+    .booking-container h1 {
         font-size: 1.6rem;
     }
 
@@ -1117,5 +1459,6 @@ textarea.form-control {
     *::before,
     *::after {
         transition: none !important;
+        animation: none !important;
     }
 }

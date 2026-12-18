@@ -64,16 +64,30 @@ class ApiError extends Error {
     }
 }
 
+/** Requests that take longer than this are aborted with a clear message. */
+const REQUEST_TIMEOUT_MS = 15000;
+
+/** "Retry-After: 90" → "دقيقتين تقريبًا" style hint for rate-limit messages. */
+function retryAfterHint(response) {
+    const seconds = Number.parseInt(response.headers.get('Retry-After'), 10);
+    if (!Number.isFinite(seconds) || seconds <= 0) return '';
+    if (seconds < 60) return ` حاول مجددًا بعد ${seconds} ثانية.`;
+    return ` حاول مجددًا بعد ${Math.ceil(seconds / 60)} دقيقة.`;
+}
+
 /**
  * fetch() wrapper that sends JSON, attaches the auth token and turns API
  * errors (`{"error": "..."}`) into thrown ApiError instances.
  */
-async function apiFetch(path, { method = 'GET', body, auth = true } = {}) {
+async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQUEST_TIMEOUT_MS } = {}) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     const session = Session.get();
     if (auth && session) headers.Authorization = `Bearer ${session.token}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
 
     let response;
     try {
@@ -81,24 +95,54 @@ async function apiFetch(path, { method = 'GET', body, auth = true } = {}) {
             method,
             headers,
             body: body === undefined ? undefined : JSON.stringify(body),
-            cache: 'no-store',
+            // GET requests may use the HTTP cache (the server sends ETags and
+            // short max-age values); writes always go to the network.
+            cache: method === 'GET' ? 'default' : 'no-store',
+            signal: controller.signal,
         });
-    } catch {
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new ApiError('استغرق الخادم وقتًا أطول من المعتاد. تحقق من الاتصال ثم أعد المحاولة.', 0);
+        }
+        if (!navigator.onLine) {
+            throw new ApiError('لا يوجد اتصال بالإنترنت. سيتم استخدام البيانات بعد عودة الاتصال.', 0);
+        }
         throw new ApiError('تعذّر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.', 0);
+    } finally {
+        clearTimeout(timer);
     }
 
     const data = await response.json().catch(() => ({}));
 
     if (response.status === 401 && auth) {
-        // Token missing or expired: force a fresh login.
+        // Token missing, expired or revoked: force a fresh login.
         Session.clear();
         redirectToLogin(data.error || 'انتهت الجلسة، الرجاء تسجيل الدخول مجدداً.');
         throw new ApiError(data.error || 'Unauthorized', 401);
+    }
+    if (response.status === 429) {
+        throw new ApiError((data.error || 'طلبات كثيرة في وقت قصير.') + retryAfterHint(response), 429);
+    }
+    if (response.status === 413) {
+        throw new ApiError(data.error || 'حجم البيانات المرسلة أكبر من المسموح.', 413);
+    }
+    if (response.status >= 500) {
+        throw new ApiError('حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.', response.status);
     }
     if (!response.ok) {
         throw new ApiError(data.error || `خطأ غير متوقع (${response.status})`, response.status);
     }
     return data;
+}
+
+/** Booking rules published by the server (/api/config), cached per page. */
+let rulesPromise = null;
+function getBookingRules() {
+    rulesPromise ??= apiFetch('/api/config', { auth: false }).catch((error) => {
+        rulesPromise = null;
+        throw error;
+    });
+    return rulesPromise;
 }
 
 /* ------------------------------------------------------------------ */

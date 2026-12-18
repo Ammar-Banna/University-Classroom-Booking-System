@@ -336,3 +336,18 @@ def test_logs_never_contain_passwords_or_tokens(client, caplog):
     client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     login(client, password="Wr0ng-Secret!")
     assert "teacher123" not in caplog.text and "Wr0ng-Secret!" not in caplog.text and token not in caplog.text
+
+
+def test_frontend_loads_nothing_from_third_parties():
+    """Pages must only reference local assets (privacy + the strict CSP)."""
+    import re
+    from pathlib import Path
+
+    frontend = Path(__file__).resolve().parents[2] / "frontend"
+    pattern = re.compile(r"""(?:src|href)\s*=\s*["']\s*(?:https?:)?//|url\(\s*["']?\s*(?:https?:)?//|@import\s+["']?(?:https?:)?//""", re.I)
+    offenders = []
+    for path in list(frontend.glob("*.html")) + list(frontend.glob("js/*.js")) + list(frontend.glob("css/*.css")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{path.name}:{number}")
+    assert offenders == []
