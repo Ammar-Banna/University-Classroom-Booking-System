@@ -1,2 +1,5 @@
 Flask>=3.0,<4.0
 Flask-Cors>=4.0,<7.0
+# Production WSGI servers (python app.py is for development only)
+gunicorn>=22.0; platform_system != "Windows"
+waitress>=3.0; platform_system == "Windows"

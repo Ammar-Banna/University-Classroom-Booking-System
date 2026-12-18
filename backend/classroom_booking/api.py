@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
+import hashlib
+import json
+from datetime import datetime, timedelta
 
 from flask import Blueprint, current_app, g, jsonify, request
-from werkzeug.security import check_password_hash
 
-from . import scheduling
-from .auth import issue_token, login_required, public_user
+from . import ratelimit, scheduling
+from .auth import issue_token, login_required, public_user, verify_password
 from .database import get_db, insert_booking_rows, log_action
 from .errors import ApiError
 from .time_utils import now
@@ -51,36 +52,131 @@ def _no_store(response):
     return response
 
 
+def _future_hours(db: sqlite3.Connection, user_id: int, current: datetime) -> int:
+    """Hours the user currently holds from the running hour onwards."""
+    today = current.date().isoformat()
+    return db.execute(
+        "SELECT COUNT(*) FROM bookings WHERE user_id = ? AND (date > ? OR (date = ? AND start_time >= ?))",
+        (user_id, today, today, scheduling.hour_to_time(current.hour)),
+    ).fetchone()[0]
+
+
+def _quota_limit(user: sqlite3.Row) -> int | None:
+    return None if user["role"] == "admin" else current_app.config["MAX_FUTURE_HOURS_PER_USER"]
+
+
+def _check_write_rate(user_id: int) -> None:
+    if not ratelimit.enabled():
+        return
+    window = ratelimit.hit("write", str(user_id), window=60)
+    if window.count > current_app.config["WRITE_LIMIT_PER_USER_PER_MINUTE"]:
+        raise ratelimit.too_many(window.retry_after, "طلبات كثيرة خلال وقت قصير. الرجاء الانتظار قليلاً ثم المحاولة.")
+
+
 # ---------------------------------------------------------------------------
 # Health & authentication
 # ---------------------------------------------------------------------------
 @bp.get("/health")
 def health():
-    return jsonify({"status": "ok"})
+    """Liveness + readiness: also proves the database answers."""
+    try:
+        get_db().execute("SELECT 1").fetchone()
+    except sqlite3.Error:
+        current_app.logger.exception("health_check_failed")
+        return _no_store(jsonify({"status": "error", "database": "unavailable"})), 503
+    return _no_store(jsonify({"status": "ok", "database": "ok"}))
+
+
+@bp.get("/config")
+def booking_rules():
+    """Booking rules, so the frontend never hard-codes them."""
+    cfg = current_app.config
+    response = jsonify(
+        {
+            "first_hour": cfg["FIRST_HOUR"],
+            "last_hour": cfg["LAST_HOUR"],
+            "max_duration_hours": cfg["MAX_DURATION_HOURS"],
+            "max_weeks_ahead": cfg["MAX_WEEKS_AHEAD"],
+            "max_future_hours_per_user": cfg["MAX_FUTURE_HOURS_PER_USER"],
+            "max_purpose_length": MAX_PURPOSE_LENGTH,
+        }
+    )
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return response
 
 
 @bp.post("/auth/login")
 def login():
     data = _json_body()
-    email = str(data.get("email") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
     if not email or not password:
         raise ApiError("الرجاء إدخال البريد الإلكتروني وكلمة المرور", 400)
 
+    cfg = current_app.config
+    ip = request.remote_addr or "unknown"
+    window = cfg["LOGIN_WINDOW_SECONDS"]
+    if ratelimit.enabled():
+        per_ip = ratelimit.hit("login-ip", ip, window=window)
+        if per_ip.count > cfg["LOGIN_LIMIT_PER_IP"]:
+            raise ratelimit.too_many(per_ip.retry_after)
+        account_ip = ratelimit.peek("login-fail", email, ip, window=window)
+        account = ratelimit.peek("login-fail-account", email, window=window)
+        if account_ip.count >= cfg["LOGIN_FAILURES_PER_ACCOUNT_IP"] or account.count >= cfg["LOGIN_FAILURES_PER_ACCOUNT"]:
+            retry = max(account_ip.retry_after, account.retry_after)
+            raise ratelimit.too_many(
+                retry,
+                f"تم إيقاف تسجيل الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. "
+                f"حاول بعد {max(1, round(retry / 60))} دقيقة.",
+            )
+
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    if user is None or not check_password_hash(user["password_hash"], password):
+    if not verify_password(user, password):
+        if ratelimit.enabled():
+            ratelimit.hit("login-fail", email, ip, window=window)
+            ratelimit.hit("login-fail-account", email, window=window)
         raise ApiError("البريد الإلكتروني أو كلمة المرور غير صحيحة", 401)
 
-    log_action(db, user["id"], "login")
+    if ratelimit.enabled():
+        ratelimit.reset("login-fail", email, ip)
+    try:  # the audit trail must never be the reason a login fails
+        log_action(db, user["id"], "login")
+        db.commit()
+    except sqlite3.OperationalError:
+        db.rollback()
+        current_app.logger.warning("audit_log_skipped", extra={"fields": {"action": "login"}})
+    return jsonify({"token": issue_token(user), "user": public_user(user)})
+
+
+@bp.post("/auth/logout")
+@login_required
+def logout():
+    """Revoke every token of this user (signs out on all devices)."""
+    db = get_db()
+    db.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?", (g.user["id"],))
+    log_action(db, g.user["id"], "logout")
     db.commit()
-    return jsonify({"token": issue_token(user["id"]), "user": public_user(user)})
+    return jsonify({"message": "تم تسجيل الخروج"})
 
 
 @bp.get("/auth/me")
 @login_required
 def me():
-    return jsonify({"user": public_user(g.user)})
+    limit = _quota_limit(g.user)
+    used = _future_hours(get_db(), g.user["id"], now())
+    return _no_store(
+        jsonify(
+            {
+                "user": public_user(g.user),
+                "booking_quota": {
+                    "used": used,
+                    "limit": limit,
+                    "remaining": None if limit is None else max(0, limit - used),
+                },
+            }
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +187,13 @@ def list_halls():
     rows = get_db().execute(
         "SELECT id, capacity, corridor, floor FROM halls ORDER BY corridor, CAST(id AS INTEGER)"
     ).fetchall()
-    return _no_store(jsonify({"halls": [dict(row) for row in rows]}))
+    payload = {"halls": [dict(row) for row in rows]}
+    # Halls almost never change: let browsers cache for 5 minutes, then
+    # revalidate cheaply with the ETag (304 Not Modified, no body).
+    response = jsonify(payload)
+    response.set_etag(hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:32])
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return response.make_conditional(request)
 
 
 @bp.get("/halls/<hall_id>")
@@ -202,8 +304,24 @@ def create_booking():
     if booking_date > last_bookable_day:
         raise ApiError("تاريخ الحجز أبعد من الفترة المسموح بها", 400)
 
+    _check_write_rate(g.user["id"])
+
+    # BEGIN IMMEDIATE takes the write lock *before* reading the quota, so the
+    # quota check and the insert form one atomic step: two parallel requests
+    # from the same user can never both squeeze under the limit.
     db = get_db()
+    db.commit()
+    db.execute("BEGIN IMMEDIATE")
     try:
+        limit = _quota_limit(g.user)
+        if limit is not None:
+            used = _future_hours(db, g.user["id"], current)
+            if used + duration > limit:
+                raise ApiError(
+                    f"تجاوزت الحد الأقصى للحجوزات القادمة ({limit} ساعة). لديك {used} ساعة محجوزة؛ "
+                    f"ألغِ بعضها أو انتظر حتى تنتهي.",
+                    409,
+                )
         ids = insert_booking_rows(
             db,
             hall_id=hall["id"],
@@ -218,6 +336,9 @@ def create_booking():
     except sqlite3.IntegrityError:
         db.rollback()
         raise ApiError("بعض الساعات المطلوبة محجوزة بالفعل، الرجاء اختيار وقت آخر", 409) from None
+    except Exception:
+        db.rollback()
+        raise
 
     return jsonify({"message": "تم الحجز بنجاح", "booking_ids": ids}), 201
 
@@ -226,6 +347,7 @@ def create_booking():
 @login_required
 def cancel_booking(booking_id: int):
     """Cancel one booked hour. Only its owner or an administrator may do this."""
+    _check_write_rate(g.user["id"])
     db = get_db()
     booking = db.execute(
         "SELECT id, user_id, hall_id, date, start_time FROM bookings WHERE id = ?", (booking_id,)
@@ -239,7 +361,10 @@ def cancel_booking(booking_id: int):
     if scheduling.is_past_slot(booking_date, scheduling.time_to_hour(booking["start_time"]), now()):
         raise ApiError("لا يمكن إلغاء حجز انتهى وقته", 400)
 
-    db.execute("DELETE FROM bookings WHERE id = ?", (booking_id,))
+    # Conditional delete: if a concurrent request removed it first, report 404.
+    if db.execute("DELETE FROM bookings WHERE id = ?", (booking_id,)).rowcount == 0:
+        db.rollback()
+        raise ApiError("الحجز غير موجود", 404)
     log_action(db, g.user["id"], f"cancel booking={booking_id} hall={booking['hall_id']}")
     db.commit()
     return jsonify({"message": "تم إلغاء الحجز بنجاح"})

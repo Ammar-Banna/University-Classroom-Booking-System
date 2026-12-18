@@ -1,9 +1,12 @@
 -- =============================================================
 --  University Classroom Booking System — database schema (SQLite)
+--  This file always describes the LATEST schema. Existing databases are
+--  upgraded in place by the migrations in database.py.
 -- =============================================================
 
 PRAGMA foreign_keys = ON;
 
+DROP TABLE IF EXISTS rate_limits;
 DROP TABLE IF EXISTS logs;
 DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS halls;
@@ -16,7 +19,9 @@ CREATE TABLE users (
     email          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     password_hash  TEXT    NOT NULL,
     university_id  TEXT    NOT NULL UNIQUE,
-    role           TEXT    NOT NULL CHECK (role IN ('teacher', 'admin'))
+    role           TEXT    NOT NULL CHECK (role IN ('teacher', 'admin')),
+    -- Bumped on logout: every token issued before becomes invalid.
+    token_version  INTEGER NOT NULL DEFAULT 0
 );
 
 -- Bookable rooms. "corridor" groups rooms on the map (e.g. 1200, 300) and
@@ -46,7 +51,7 @@ CREATE TABLE bookings (
 );
 
 CREATE INDEX idx_bookings_hall_date ON bookings (hall_id, date);
-CREATE INDEX idx_bookings_user ON bookings (user_id);
+CREATE INDEX idx_bookings_user_date ON bookings (user_id, date);
 
 -- Simple audit trail (sign-ins, bookings, cancellations).
 CREATE TABLE logs (
@@ -54,4 +59,11 @@ CREATE TABLE logs (
     user_id    INTEGER REFERENCES users (id) ON DELETE SET NULL,
     action     TEXT    NOT NULL,
     timestamp  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Fixed-window counters for rate limiting, shared by every worker process.
+CREATE TABLE rate_limits (
+    key           TEXT    PRIMARY KEY,
+    window_start  INTEGER NOT NULL,            -- unix seconds
+    count         INTEGER NOT NULL
 );
