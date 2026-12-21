@@ -107,10 +107,12 @@ def find_console() -> int:
 def run_remote(console: int, mode: str, sha: str, tag: str, timeout: int = 600) -> tuple[int, str, str]:
     """Run remote.sh in the console; return (exit code, sha before the step, output)."""
     run_id = f"{RUN}{tag}"
+    # If the script cannot even start, report code 9 at once instead of timing
+    # out. The quotes keep the typed command itself from matching the marker.
     command = (
-        "cd ~/University-Classroom-Booking-System && git fetch --quiet origin main && "
+        "( cd ~/University-Classroom-Booking-System && git fetch --quiet origin main && "
         f"git show {TARGET}:deploy/pythonanywhere/remote.sh > ~/.rooms-deploy.sh && "
-        f"bash ~/.rooms-deploy.sh {mode} {run_id} {sha}\n"
+        f"bash ~/.rooms-deploy.sh {mode} {run_id} {sha} ) || echo \"@@RB\" {run_id} 9 \"@@\"\n"
     )
     status, text = api("POST", f"/consoles/{console}/send_input/", form={"input": command})
     if status != 200:
@@ -193,7 +195,19 @@ def main() -> int:
     code, prev, output = run_remote(console, "deploy", TARGET, "d")
     print(tail(output, "d"))
     if code != 0:
-        raise DeployError(f"Server-side deploy step failed (code {code}); the site was not reloaded. See the log above.")
+        reasons = {
+            9: "could not fetch the code or start the deploy script on the server",
+            10: "project folder not found on the server",
+            11: "files were edited by hand on the server (git status not clean)",
+            12: "git fetch failed on the server",
+            13: "the commit is not on main",
+            14: "the server's git history differs from main (fast-forward impossible)",
+            15: "pip install failed; the code was returned to the previous commit",
+        }
+        raise DeployError(
+            f"Server-side deploy step failed (code {code}: {reasons.get(code, 'see log')}). "
+            "The web app was NOT reloaded, so the live site still runs the previous version."
+        )
     changed = prev and prev != TARGET
     summary(f"- server code: `{prev[:7]}` → `{TARGET[:7]}`" if changed else f"- server already at `{TARGET[:7]}`")
 
