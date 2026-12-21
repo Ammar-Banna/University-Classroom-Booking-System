@@ -42,34 +42,52 @@ jobs:
 
           USER = "AmmarMBanna"
           BASE = f"https://www.pythonanywhere.com/api/v0/user/{USER}"
-          HEADERS = {"Authorization": f"Token {os.environ['PA_TOKEN']}"}
+          TOKEN = "".join(os.environ.get("PA_TOKEN", "").split())
+          print("token length:", len(TOKEN))
+          HEADERS = {
+              "Authorization": f"Token {TOKEN}",
+              "Accept": "application/json",
+              "User-Agent": "github-actions-deploy",
+          }
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          OPENER = urllib.request.build_opener(NoRedirect)
 
           def call(method, path, data=None):
               body = urllib.parse.urlencode(data).encode() if data is not None else None
               req = urllib.request.Request(BASE + path, data=body, headers=HEADERS, method=method)
               try:
-                  with urllib.request.urlopen(req, timeout=60) as resp:
-                      return resp.status, resp.read().decode(errors="replace")
+                  with OPENER.open(req, timeout=60) as resp:
+                      return resp.status, resp.read().decode(errors="replace"), resp.headers.get("Content-Type", "")
               except urllib.error.HTTPError as exc:
-                  return exc.code, exc.read().decode(errors="replace")
+                  info = exc.headers.get("Location") or exc.headers.get("Content-Type", "")
+                  return exc.code, exc.read().decode(errors="replace"), info
 
-          status, text = call("POST", "/consoles/", {"executable": "bash"})
-          print("create console:", status, text[:500])
-          created = status in (200, 201)
-          console_id = None
-          if created:
-              console_id = json.loads(text)["id"]
-          else:
-              # Fall back to an existing bash console (e.g. console limit reached).
-              status, text = call("GET", "/consoles/")
-              print("list consoles:", status)
-              if status == 200:
-                  for console in json.loads(text):
+          def parse_json(text):
+              try:
+                  return json.loads(text)
+              except Exception:
+                  return None
+
+          status, text, info = call("POST", "/consoles/", {"executable": "bash"})
+          print("create console:", status, info, text[:300])
+          payload = parse_json(text)
+          created = status in (200, 201) and isinstance(payload, dict) and "id" in payload
+          console_id = payload["id"] if created else None
+          if console_id is None:
+              status, text, info = call("GET", "/consoles/")
+              print("list consoles:", status, info, text[:300])
+              consoles = parse_json(text)
+              if status == 200 and isinstance(consoles, list):
+                  for console in consoles:
                       if "bash" in str(console.get("executable", "")):
                           console_id = console["id"]
                           break
           if console_id is None:
-              print("Could not create or find a bash console")
+              print("Could not create or find a bash console; check the API token secret")
               sys.exit(1)
 
           try:
@@ -79,21 +97,19 @@ jobs:
                   "~/.virtualenvs/rooms-venv/bin/python -m pip install -r backend/requirements.txt; "
                   "echo __DEPLOY_DONE__:$?\n"
               )
-              status, text = call("POST", f"/consoles/{console_id}/send_input/", {"input": command})
-              print("send_input:", status, text[:300])
+              status, text, info = call("POST", f"/consoles/{console_id}/send_input/", {"input": command})
+              print("send_input:", status, info, text[:300])
               if status not in (200, 201):
                   sys.exit(1)
               deadline = time.time() + 600
               output = ""
               while time.time() < deadline:
                   time.sleep(10)
-                  status, text = call("GET", f"/consoles/{console_id}/get_latest_output/")
+                  status, text, info = call("GET", f"/consoles/{console_id}/get_latest_output/")
                   if status != 200:
                       continue
-                  try:
-                      output = json.loads(text).get("output", "")
-                  except Exception:
-                      output = text
+                  payload = parse_json(text)
+                  output = payload.get("output", "") if isinstance(payload, dict) else text
                   matches = re.findall(r"__DEPLOY_DONE__:(\d+)", output)
                   if matches:
                       print(output[-4000:])
@@ -108,19 +124,22 @@ jobs:
               if created:
                   call("DELETE", f"/consoles/{console_id}/")
 
-          status, text = call("POST", "/webapps/AmmarMBanna.pythonanywhere.com/reload/")
-          print("reload:", status, text[:500])
+          status, text, info = call("POST", "/webapps/AmmarMBanna.pythonanywhere.com/reload/")
+          print("reload:", status, info, text[:300])
           if status != 200:
               sys.exit(1)
-          PY
 
-      - name: Health check
-        run: |
-          for i in $(seq 1 24); do
-            body=$(curl -fsS https://AmmarMBanna.pythonanywhere.com/api/health) && echo "$body" && echo "$body" | grep -qi ok && exit 0
-            echo "waiting for health check... attempt $i"
-            sleep 5
-          done
-          echo "Health check failed"
-          curl -sS -i https://AmmarMBanna.pythonanywhere.com/api/health || true
-          exit 1
+          for attempt in range(24):
+              try:
+                  with urllib.request.urlopen("https://AmmarMBanna.pythonanywhere.com/api/health", timeout=30) as resp:
+                      body = resp.read().decode(errors="replace")
+                  print("health:", body[:300])
+                  if "ok" in body.lower():
+                      break
+              except Exception as exc:
+                  print("health attempt", attempt + 1, "failed:", exc)
+              time.sleep(5)
+          else:
+              print("Health check failed")
+              sys.exit(1)
+          PY
