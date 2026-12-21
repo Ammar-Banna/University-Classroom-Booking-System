@@ -28,8 +28,8 @@ import urllib.request
 USER = os.environ.get("PA_USERNAME", "AmmarMBanna")
 API_HOST = os.environ.get("PA_API_HOST", "www.pythonanywhere.com")
 DOMAIN = os.environ.get("PA_DOMAIN", f"{USER}.pythonanywhere.com")
-SITE = f"https://{DOMAIN.lower()}"
-API = f"https://{API_HOST}/api/v0/user/{USER}"
+SITE = os.environ.get("PA_SITE_URL", f"https://{DOMAIN.lower()}")  # overrides exist for local testing
+API = os.environ.get("PA_API_URL", f"https://{API_HOST}/api/v0/user/{USER}")
 TOKEN = "".join(os.environ.get("PA_TOKEN", "").split())
 DEMO_EMAIL = os.environ.get("DEMO_EMAIL", "")
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
@@ -138,7 +138,7 @@ def run_remote(console: int, mode: str, sha: str, tag: str, timeout: int = 600) 
 def tail(output: str, run_tag: str) -> str:
     """The part of the console output produced by this step (for the log)."""
     clean = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", output)
-    start = clean.rfind(f"== ")
+    start = clean.rfind("== ")
     return clean[start:] if start != -1 else clean[-3000:]
 
 
