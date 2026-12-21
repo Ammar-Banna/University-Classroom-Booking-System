@@ -1,0 +1,126 @@
+name: Deploy to PythonAnywhere
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pythonanywhere
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Run tests
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          python -m pytest -v
+
+      - name: Deploy via PythonAnywhere API
+        env:
+          PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+
+          USER = "AmmarMBanna"
+          BASE = f"https://www.pythonanywhere.com/api/v0/user/{USER}"
+          HEADERS = {"Authorization": f"Token {os.environ['PA_TOKEN']}"}
+
+          def call(method, path, data=None):
+              body = urllib.parse.urlencode(data).encode() if data is not None else None
+              req = urllib.request.Request(BASE + path, data=body, headers=HEADERS, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      return resp.status, resp.read().decode(errors="replace")
+              except urllib.error.HTTPError as exc:
+                  return exc.code, exc.read().decode(errors="replace")
+
+          status, text = call("POST", "/consoles/", {"executable": "bash"})
+          print("create console:", status, text[:500])
+          created = status in (200, 201)
+          console_id = None
+          if created:
+              console_id = json.loads(text)["id"]
+          else:
+              # Fall back to an existing bash console (e.g. console limit reached).
+              status, text = call("GET", "/consoles/")
+              print("list consoles:", status)
+              if status == 200:
+                  for console in json.loads(text):
+                      if "bash" in str(console.get("executable", "")):
+                          console_id = console["id"]
+                          break
+          if console_id is None:
+              print("Could not create or find a bash console")
+              sys.exit(1)
+
+          try:
+              time.sleep(5)
+              command = (
+                  "cd ~/University-Classroom-Booking-System && git pull && "
+                  "~/.virtualenvs/rooms-venv/bin/python -m pip install -r backend/requirements.txt; "
+                  "echo __DEPLOY_DONE__:$?\n"
+              )
+              status, text = call("POST", f"/consoles/{console_id}/send_input/", {"input": command})
+              print("send_input:", status, text[:300])
+              if status not in (200, 201):
+                  sys.exit(1)
+              deadline = time.time() + 600
+              output = ""
+              while time.time() < deadline:
+                  time.sleep(10)
+                  status, text = call("GET", f"/consoles/{console_id}/get_latest_output/")
+                  if status != 200:
+                      continue
+                  try:
+                      output = json.loads(text).get("output", "")
+                  except Exception:
+                      output = text
+                  matches = re.findall(r"__DEPLOY_DONE__:(\d+)", output)
+                  if matches:
+                      print(output[-4000:])
+                      if matches[-1] != "0":
+                          sys.exit(int(matches[-1]) or 1)
+                      break
+              else:
+                  print(output[-4000:])
+                  print("Timed out waiting for the deploy command")
+                  sys.exit(1)
+          finally:
+              if created:
+                  call("DELETE", f"/consoles/{console_id}/")
+
+          status, text = call("POST", "/webapps/AmmarMBanna.pythonanywhere.com/reload/")
+          print("reload:", status, text[:500])
+          if status != 200:
+              sys.exit(1)
+          PY
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 24); do
+            body=$(curl -fsS https://AmmarMBanna.pythonanywhere.com/api/health) && echo "$body" && echo "$body" | grep -qi ok && exit 0
+            echo "waiting for health check... attempt $i"
+            sleep 5
+          done
+          echo "Health check failed"
+          curl -sS -i https://AmmarMBanna.pythonanywhere.com/api/health || true
+          exit 1
