@@ -1,8 +1,8 @@
 name: Deploy to PythonAnywhere
 
+# Manual for now. Automatic deploys on push to main are enabled after the first
+# successful manual run.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,133 +13,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"   # same as the server's virtualenv
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
-
-      - name: Run tests
+          cache-dependency-path: backend/requirements*.txt
+      - name: Run the test suite (no deploy if this fails)
         working-directory: backend
         run: |
-          python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-          python -m pytest -v
+          python -m pytest -q
 
-      - name: Deploy via PythonAnywhere API
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://ammarmbanna.pythonanywhere.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Deploy, verify, roll back on failure
         env:
           PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+          PA_USERNAME: AmmarMBanna
+          PA_DOMAIN: AmmarMBanna.pythonanywhere.com
+          DEMO_EMAIL: visitor@mail.test
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: python .github/scripts/pythonanywhere_deploy.py
+
+  alert:
+    needs: [test, deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open (or update) a GitHub issue so the failure is not silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TEST_RESULT: ${{ needs.test.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
         run: |
-          python - <<'PY'
-          import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+          title="🚨 النشر على PythonAnywhere فشل"
+          body="الـcommit: ${GITHUB_SHA::7}
+          الاختبارات: ${TEST_RESULT} · النشر: ${DEPLOY_RESULT}
+          التفاصيل والسجل: ${RUN_URL}
 
-          USER = "AmmarMBanna"
-          BASE = f"https://www.pythonanywhere.com/api/v0/user/{USER}"
-          TOKEN = "".join(os.environ.get("PA_TOKEN", "").split())
-          print("token length:", len(TOKEN))
-          HEADERS = {
-              "Authorization": f"Token {TOKEN}",
-              "Accept": "application/json",
-              "User-Agent": "github-actions-deploy",
-          }
-
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-
-          OPENER = urllib.request.build_opener(NoRedirect)
-
-          def call(method, path, data=None):
-              body = urllib.parse.urlencode(data).encode() if data is not None else None
-              req = urllib.request.Request(BASE + path, data=body, headers=HEADERS, method=method)
-              try:
-                  with OPENER.open(req, timeout=60) as resp:
-                      return resp.status, resp.read().decode(errors="replace"), resp.headers.get("Content-Type", "")
-              except urllib.error.HTTPError as exc:
-                  info = exc.headers.get("Location") or exc.headers.get("Content-Type", "")
-                  return exc.code, exc.read().decode(errors="replace"), info
-
-          def parse_json(text):
-              try:
-                  return json.loads(text)
-              except Exception:
-                  return None
-
-          status, text, info = call("POST", "/consoles/", {"executable": "bash"})
-          print("create console:", status, info, text[:300])
-          payload = parse_json(text)
-          created = status in (200, 201) and isinstance(payload, dict) and "id" in payload
-          console_id = payload["id"] if created else None
-          if console_id is None:
-              status, text, info = call("GET", "/consoles/")
-              print("list consoles:", status, info, text[:300])
-              consoles = parse_json(text)
-              if status == 200 and isinstance(consoles, list):
-                  for console in consoles:
-                      if "bash" in str(console.get("executable", "")):
-                          console_id = console["id"]
-                          break
-          if console_id is None:
-              print("Could not create or find a bash console; check the API token secret")
-              sys.exit(1)
-
-          try:
-              time.sleep(5)
-              command = (
-                  "cd ~/University-Classroom-Booking-System && git pull && "
-                  "~/.virtualenvs/rooms-venv/bin/python -m pip install -r backend/requirements.txt; "
-                  "echo __DEPLOY_DONE__:$?\n"
-              )
-              status, text, info = call("POST", f"/consoles/{console_id}/send_input/", {"input": command})
-              print("send_input:", status, info, text[:300])
-              if status not in (200, 201):
-                  sys.exit(1)
-              deadline = time.time() + 600
-              output = ""
-              while time.time() < deadline:
-                  time.sleep(10)
-                  status, text, info = call("GET", f"/consoles/{console_id}/get_latest_output/")
-                  if status != 200:
-                      continue
-                  payload = parse_json(text)
-                  output = payload.get("output", "") if isinstance(payload, dict) else text
-                  matches = re.findall(r"__DEPLOY_DONE__:(\d+)", output)
-                  if matches:
-                      print(output[-4000:])
-                      if matches[-1] != "0":
-                          sys.exit(int(matches[-1]) or 1)
-                      break
-              else:
-                  print(output[-4000:])
-                  print("Timed out waiting for the deploy command")
-                  sys.exit(1)
-          finally:
-              if created:
-                  call("DELETE", f"/consoles/{console_id}/")
-
-          status, text, info = call("POST", "/webapps/AmmarMBanna.pythonanywhere.com/reload/")
-          print("reload:", status, info, text[:300])
-          if status != 200:
-              sys.exit(1)
-
-          for attempt in range(24):
-              try:
-                  with urllib.request.urlopen("https://AmmarMBanna.pythonanywhere.com/api/health", timeout=30) as resp:
-                      body = resp.read().decode(errors="replace")
-                  print("health:", body[:300])
-                  if "ok" in body.lower():
-                      break
-              except Exception as exc:
-                  print("health attempt", attempt + 1, "failed:", exc)
-              time.sleep(5)
-          else:
-              print("Health check failed")
-              sys.exit(1)
-          PY
+          إن كانت الاختبارات هي التي فشلت فلم يُنشر شيء. وإن فشل التحقق بعد النشر فقد أُرجع الموقع تلقائيًا للنسخة السابقة (التفاصيل في ملخص التشغيل)."
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=50" \
+            --jq "[.[] | select(.title == \"${title}\")][0].number // empty")
+          if [ -n "$existing" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${existing}/comments" -f body="$body" > /dev/null
+            echo "Commented on issue #${existing}"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$title" -f body="$body" --jq '"Opened issue #\(.number)"'
+          fi
