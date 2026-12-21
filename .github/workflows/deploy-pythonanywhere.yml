@@ -1,8 +1,10 @@
 name: Deploy to PythonAnywhere
 
-# Manual for now. Automatic deploys on push to main are enabled after the first
-# successful manual run.
+# Every merge/push to main deploys automatically; it can also be run by hand
+# (Actions → Deploy to PythonAnywhere → Run workflow). Other branches never deploy.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

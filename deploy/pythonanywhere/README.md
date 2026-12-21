@@ -1,6 +1,6 @@
 # النشر التلقائي على PythonAnywhere
 
-الملف `.github/workflows/deploy-pythonanywhere.yml` ينشر `main` على
+الملف `.github/workflows/deploy-pythonanywhere.yml` ينشر تلقائيًا عند كل دمج في `main` (ويمكن تشغيله يدويًا) على
 <https://ammarmbanna.pythonanywhere.com>.
 
 ## ماذا يحدث في كل نشر
