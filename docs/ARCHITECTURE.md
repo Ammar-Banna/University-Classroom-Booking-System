@@ -56,6 +56,7 @@ The Flask server serves the **frontend** and the **API** from the same origin, s
 ├── Dockerfile · docker-compose.yml
 ├── loadtest/                     # Locust + worst-day contention script
 ├── tools/build_icons.py          # Regenerates css/icons.css
+├── tools/stamp_assets.py         # Stamps CSS/JS links with ?v=<hash> (run after editing them; a test enforces it)
 └── docs/                         # API, architecture, production readiness, screenshots
 ```
 

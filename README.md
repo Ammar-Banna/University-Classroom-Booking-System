@@ -137,7 +137,7 @@ backend/    Flask REST API + static file server (application factory, blueprint,
 frontend/   Plain HTML / CSS / JavaScript, Arabic right-to-left (RTL), no build step
 deploy/     Caddyfile (HTTPS reverse proxy)
 loadtest/   Locust scenarios + "worst day" contention script
-tools/      Asset generators (icon subset)
+tools/      Asset generators (icon subset, CSS/JS cache-busting stamps)
 docs/       API reference, architecture, production readiness, screenshots
 ```
 
