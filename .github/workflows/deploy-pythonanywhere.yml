@@ -2,10 +2,21 @@ name: Deploy to PythonAnywhere
 
 # Every merge/push to main deploys automatically; it can also be run by hand
 # (Actions → Deploy to PythonAnywhere → Run workflow). Other branches never deploy.
+# No console is needed: files go up through the PythonAnywhere files API.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "deploy = normal deploy · probe = only check the API works (changes nothing on the site)"
+        type: choice
+        options: [deploy, probe]
+        default: deploy
+      deps_installed:
+        description: "requirements installed (tick only after running pip by hand, when backend/requirements.txt changed)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,13 +43,16 @@ jobs:
 
   deploy:
     needs: test
-    if: github.ref == 'refs/heads/main'
+    # A probe changes nothing on the site, so it may run from any branch.
+    if: github.ref == 'refs/heads/main' || inputs.mode == 'probe'
     runs-on: ubuntu-latest
     environment:
       name: production
       url: https://ammarmbanna.pythonanywhere.com
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the deploy diffs the server's commit against this one
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -49,11 +63,13 @@ jobs:
           PA_DOMAIN: AmmarMBanna.pythonanywhere.com
           DEMO_EMAIL: visitor@mail.test
           DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          DEPLOY_MODE: ${{ inputs.mode }}
+          DEPS_INSTALLED: ${{ inputs.deps_installed }}
         run: python .github/scripts/pythonanywhere_deploy.py
 
   alert:
     needs: [test, deploy]
-    if: failure()
+    if: failure() && inputs.mode != 'probe'
     runs-on: ubuntu-latest
     permissions:
       issues: write
