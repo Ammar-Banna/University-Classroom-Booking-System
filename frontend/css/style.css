@@ -1471,6 +1471,65 @@ textarea.form-control {
     }
 }
 
+/* Phones: a compact schedule so more days fit beside the sticky time column. */
+@media (max-width: 600px) {
+    .booking-schedule {
+        min-width: 440px;
+    }
+
+    .booking-schedule th,
+    .booking-schedule td {
+        padding: 5px 4px;
+        font-size: 0.8rem;
+    }
+
+    .booking-schedule thead th {
+        font-size: 0.85rem;
+        line-height: 1.3;
+    }
+
+    .th-date {
+        font-size: 0.7rem;
+    }
+
+    /* Start above end ("08:00" over "09:00"): half the width of "08:00-09:00". */
+    .booking-schedule .time-slot {
+        width: 1%;
+        font-size: 0.75rem;
+        line-height: 1.35;
+    }
+
+    .time-from,
+    .time-to {
+        display: block;
+    }
+
+    .time-sep {
+        display: none;
+    }
+
+    .time-to {
+        font-weight: 400;
+        opacity: 0.8;
+    }
+
+    .btn-book-slot,
+    .btn-cancel-slot {
+        min-height: 36px;
+        padding: 4px;
+        font-size: 0.8rem;
+        border-radius: 6px;
+    }
+
+    .btn-cancel-slot {
+        font-size: 0.7rem;
+    }
+
+    .slot--booked {
+        font-size: 0.75rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

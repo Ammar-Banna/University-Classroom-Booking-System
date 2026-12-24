@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body.innerHTML = data.hours
             .map((hour, rowIndex) => {
                 const cells = data.days.map((day) => renderCell(day, day.slots[rowIndex])).join('');
-                return `<tr><th scope="row" class="time-slot">${formatSlot(hour)}</th>${cells}</tr>`;
+                return `<tr><th scope="row" class="time-slot"><span class="time-from">${formatHour(hour)}</span><span class="time-sep">-</span><span class="time-to">${formatHour(hour + 1)}</span></th>${cells}</tr>`;
             })
             .join('');
         table.removeAttribute('aria-busy');
