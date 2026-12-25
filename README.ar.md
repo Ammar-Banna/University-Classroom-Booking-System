@@ -6,6 +6,8 @@
 
 **منصة ويب لاستعراض وجدولة وحجز القاعات الدراسية في جامعة حفر الباطن**
 
+### 🌐 [جرّب الموقع الحي: ammarmbanna.pythonanywhere.com](https://ammarmbanna.pythonanywhere.com)
+
 [English](README.md) · [توثيق الـ API](docs/API.md) · [البنية المعمارية](docs/ARCHITECTURE.md) · [جاهزية الإنتاج](docs/PRODUCTION-READINESS.md)
 
 <img src="docs/screenshots/room-schedule.png" alt="الجدول الأسبوعي للقاعة" width="820">
