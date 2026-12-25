@@ -17,6 +17,7 @@ from flask import current_app
 
 from .database import get_db
 from .errors import ApiError
+from .i18n import translate as _
 
 _UPSERT = """
 INSERT INTO rate_limits (key, window_start, count) VALUES (:key, :now, 1)
@@ -72,6 +73,6 @@ def reset(*parts: str) -> None:
 
 def too_many(retry_after: int, message: str | None = None) -> ApiError:
     minutes = max(1, round(retry_after / 60))
-    err = ApiError(message or f"محاولات كثيرة جداً. الرجاء المحاولة بعد {minutes} دقيقة.", 429)
+    err = ApiError(message or _("محاولات كثيرة جداً. الرجاء المحاولة بعد {minutes} دقيقة.", minutes=minutes), 429)
     err.headers = {"Retry-After": str(retry_after)}
     return err

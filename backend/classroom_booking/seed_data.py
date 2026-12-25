@@ -41,19 +41,19 @@ DEMO_USERS: list[dict] = [
         "role": "teacher",
     },
     {
-        "name": "مدير النظام",
-        "email": "admin@demo.local",
-        "password": "admin123",
-        "university_id": "0000000001",
-        "role": "admin",
+        "name": "د. سارة الحربي",
+        "email": "teacher2@demo.local",
+        "password": "teacher123",
+        "university_id": "1000000002",
+        "role": "teacher",
     },
 ]
 
 # (hall_id, user email, working-day index 0=Sunday…4=Thursday, start hour, duration, purpose)
 DEMO_BOOKINGS: list[tuple[str, str, int, int, int, str]] = [
     ("1204", "teacher@demo.local", 1, 9, 2, "محاضرة تعويضية - برمجة الويب"),
-    ("1204", "admin@demo.local", 2, 13, 1, "اجتماع لجنة الجداول"),
+    ("1204", "teacher2@demo.local", 2, 13, 1, "اجتماع لجنة الجداول"),
     ("1204", "teacher@demo.local", 3, 10, 3, "اختبار فصلي - قواعد البيانات"),
-    ("1310", "admin@demo.local", 4, 8, 2, "ورشة عمل"),
+    ("1310", "teacher2@demo.local", 4, 8, 2, "ورشة عمل"),
     ("405", "teacher@demo.local", 2, 11, 2, "ساعات مكتبية"),
 ]

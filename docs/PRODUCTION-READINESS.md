@@ -97,7 +97,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 | Stolen token after logout | `token_version` revocation | ✅ |
 | Forged token | HMAC signature | ✅ |
 | `X-Forwarded-For` spoofing to dodge limits | Trusted only for `TRUSTED_PROXY_COUNT` hops | ✅ |
-| Acting as another user (IDOR) | `user_id` always from the token; cancel checks owner/admin | ✅ role matrix |
+| Acting as another user (IDOR) | `user_id` always from the token; cancel checks the owner | ✅ role matrix |
 | Double booking / quota bypass races | DB constraint + `BEGIN IMMEDIATE` | ✅ 30-thread and 12-thread tests |
 | XSS | `escapeHtml` on all user data + strict CSP (`script-src 'self'`) | ✅ CSP blocks inline scripts (verified in browser) |
 | Clickjacking | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | ✅ |
@@ -112,7 +112,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 | Item | Status |
 |---|---|
 | Privacy notice | ✅ `privacy.html`, a draft describing what the system really does. **Needs legal review** against Saudi PDPL before official use |
-| Data minimisation | ✅ No trackers, no third-party requests, no IPs in logs; booking purpose visible only to owner/admin |
+| Data minimisation | ✅ No trackers, no third-party requests, no IPs in logs; booking purpose visible only to its owner |
 | Retention | ✅ `purge-old-data` (default 365 days); backups kept 14 days |
 | Licensing | ✅ Proprietary licence; fonts OFL, icons CC BY 4.0 (attributed in `fonts/OFL.txt` and `css/icons.css`) |
 | Trademarks | ✅ University logos and the hot-linked campus photo were removed; a neutral logo is used. See `frontend/img/brand/README.md` to add official files **with permission** |
@@ -122,7 +122,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 
 | Item | Status |
 |---|---|
-| Contrast | ✅ Book `#2e7d32` 5.1:1 · mine amber with dark text 9.0:1 · admin `#c62828` 5.6:1 · booked `#5a6268` 5.9:1 |
+| Contrast | ✅ Book `#2e7d32` 5.1:1 · mine amber with dark text 9.0:1 · booked `#5a6268` 5.9:1 |
 | Keyboard | ✅ Arrow-key ARIA tabs, focus-trapped native `<dialog>` (focus starts on the safe button), skip link, visible focus |
 | Screen readers | ✅ Every slot labelled with day, date and time; live regions for search results and form errors; one `h1` per page |
 | Loading | ✅ Skeletons with the final layout (no jumps); one request per schedule view |
@@ -136,7 +136,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 
 | Item | Status |
 |---|---|
-| Tests | ✅ 73 tests (API, security, operations, asset stamps), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
+| Tests | ✅ 81 tests (API, security, operations, asset stamps, translations), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
 | Schema changes | ✅ Versioned migrations (`PRAGMA user_version`), tested on a real v1.0 database |
 | Config | ✅ Every limit is an environment variable (`.env.example`); the frontend reads the rules from `/api/config` |
 | Regressions | ✅ Test that fails if any page loads a third-party resource |
@@ -176,7 +176,7 @@ Ordered by priority.
 
 | Decision | Default chosen |
 |---|---|
-| Booking quota | 20 upcoming hours per teacher; admins unlimited |
+| Booking quota | 20 upcoming hours per teacher |
 | Scale assumption | < 1 000 accounts, ~200 concurrent at peak (tested to 600) |
 | Deployment | Docker Compose on one VPS or university server |
 | RPO / RTO | 24 h / 4 h |

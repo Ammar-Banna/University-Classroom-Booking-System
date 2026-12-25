@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     subgraph Browser
-        P[HTML pages<br/>RTL · Arabic] --> JS[Vanilla JS<br/>api.js · common.js · page scripts]
+        P[HTML pages<br/>Arabic RTL · English LTR] --> JS[Vanilla JS<br/>api.js · common.js · page scripts]
     end
     JS -- "fetch /api/* (JSON + Bearer token)" --> API
     subgraph Flask["Flask app (backend/)"]
@@ -47,11 +47,12 @@ The Flask server serves the **frontend** and the **API** from the same origin, s
 │   ├── css/                      # style.css (design tokens) + fonts.css + generated icons.css
 │   ├── fonts/                    # Self-hosted Tajawal (OFL)
 │   ├── js/
+│   │   ├── i18n.js               # Language switch, t() and the English text (loaded first)
 │   │   ├── api.js                # Session, apiFetch(), formatting, escapeHtml()
 │   │   ├── auth.js               # Redirects guests away from protected pages
 │   │   ├── common.js             # Toasts, header, tabs, data-href links
 │   │   └── <page>.js             # One script per page
-│   └── img/                      # Floor plans + artwork (WebP), brand/ logo
+│   └── img/                      # Floor plans + artwork (WebP), favicon
 ├── deploy/Caddyfile              # HTTPS reverse proxy
 ├── Dockerfile · docker-compose.yml
 ├── loadtest/                     # Locust + worst-day contention script
@@ -74,7 +75,7 @@ erDiagram
         text email UK
         text password_hash
         text university_id UK
-        text role "teacher | admin"
+        text role "legacy, unused"
         int token_version "bumped on logout"
     }
     halls {
@@ -156,7 +157,7 @@ sequenceDiagram
 | Abuse | Write rate limit per user, booking quota, 16 KB body cap (64 KB at the proxy) |
 | Client IPs | `X-Forwarded-For` is trusted only for `TRUSTED_PROXY_COUNT` hops (ProxyFix), so it cannot be spoofed to dodge limits |
 | Browser hardening | Strict CSP (`script-src 'self'`, no third-party origins), `frame-ancestors 'none'`, nosniff, Referrer-Policy, Permissions-Policy, COOP, HSTS at the proxy |
-| Authorization | Bookings are always created for the signed-in user. Only the owner or an admin can cancel |
+| Authorization | Bookings are always created for the signed-in user. Only the owner can cancel. There is one kind of account (teacher): an `admin` role left in an older database gives no extra rights, and accounts in `DISABLED_ACCOUNTS` cannot sign in |
 | Double booking | Database `UNIQUE` constraint + atomic transaction |
 | XSS | Every value that comes from users goes through `escapeHtml()` before it is inserted into HTML |
 | Path traversal | Static files are served with `send_from_directory` |

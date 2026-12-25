@@ -9,7 +9,8 @@ Base URL: `http://127.0.0.1:5000/api`. Every request and response body is JSON.
 | **Authentication** | Send `Authorization: Bearer <token>`. You get the token from `POST /auth/login`. It stays valid for 8 hours (`TOKEN_MAX_AGE`) or until `POST /auth/logout`. |
 | **Request size** | Bodies over 16 KB are rejected with `413`. |
 | **Tracing** | Every response carries `X-Request-ID` (it echoes yours if it is up to 64 letters, digits or dashes). Quote it when you report a problem: it matches the server log line. |
-| **Errors** | Every error has the same shape: `{"error": "<Arabic message>"}`, with a matching HTTP status. |
+| **Errors** | Every error has the same shape: `{"error": "<message>"}`, with a matching HTTP status. |
+| **Language** | Messages and day names are in Arabic. Send `Accept-Language: en` to get them in English. |
 | **Dates** | ISO `YYYY-MM-DD`. |
 | **Hours** | Integers on the 24-hour clock (`8` … `18`). Slot `13` means 13:00–14:00. |
 | **Week** | Sunday → Thursday. On Friday and Saturday the "current" week is the upcoming one. |
@@ -92,7 +93,7 @@ Revokes **every** token issued to the user so far (all devices).
 ```
 
 ### `GET /auth/me` 🔒
-Returns the token's owner and their booking quota. `limit` and `remaining` are `null` for admins (unlimited).
+Returns the token's owner and their booking quota.
 ```json
 {
   "user": { "id": 1, "name": "…", "email": "…", "university_id": "…", "role": "teacher" },
@@ -159,8 +160,8 @@ The weekly grid. The server works out the status of every slot, so all clients f
 ```
 
 - `status` is one of `available`, `booked` or `past`. A past slot keeps its `booking` object if it had one.
-- `purpose` is shown only to the booking's owner and to admins. Everyone else gets `null`.
-- `can_cancel` is `true` for the owner or an admin, as long as the slot has not passed.
+- `purpose` is shown only to the booking's owner. Everyone else gets `null`.
+- `can_cancel` is `true` for the owner, as long as the slot has not passed.
 
 ---
 
@@ -195,12 +196,12 @@ Books `duration` consecutive hours in a single atomic transaction: either every 
 | Booking window | Up to the end of the week `MAX_WEEKS_AHEAD` weeks from now |
 | Purpose | Required, at most 300 characters |
 | Conflicts | Any hour already taken → `409` (enforced by a `UNIQUE(hall_id, date, start_time)` constraint) |
-| Quota | A teacher may hold at most `MAX_FUTURE_HOURS_PER_USER` (20) upcoming hours → `409`. Checked and written in one `BEGIN IMMEDIATE` transaction, so parallel requests cannot exceed it. Admins are exempt |
+| Quota | A teacher may hold at most `MAX_FUTURE_HOURS_PER_USER` (20) upcoming hours → `409`. Checked and written in one `BEGIN IMMEDIATE` transaction, so parallel requests cannot exceed it. |
 | Rate limit | At most 30 bookings/cancellations per user per minute → `429` |
 
 ### `DELETE /bookings/{booking_id}` 🔒
 
-Cancels **one booked hour**. Only the booking's owner or an admin can do this, and only before the slot has passed. Cancelling twice (e.g. from two tabs) returns `404` the second time.
+Cancels **one booked hour**. Only the booking's owner can do this, and only before the slot has passed. Cancelling twice (e.g. from two tabs) returns `404` the second time.
 
 ```json
 { "message": "تم إلغاء الحجز بنجاح" }

@@ -9,12 +9,12 @@
 ![Flask](https://img.shields.io/badge/Flask-3-000000?logo=flask&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/Vanilla_JS-F7DF1E?logo=javascript&logoColor=black)
-![RTL](https://img.shields.io/badge/UI-Arabic_RTL-8c321e)
+![RTL](https://img.shields.io/badge/UI-Arabic_|_English-8c321e)
 ![License](https://img.shields.io/badge/License-All_Rights_Reserved-red)
 
 [العربية](README.ar.md) · [API Reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Production readiness](docs/PRODUCTION-READINESS.md)
 
-<img src="docs/screenshots/room-schedule.png" alt="Weekly schedule of a classroom" width="820">
+<img src="docs/screenshots/room-schedule-en.png" alt="Weekly schedule of a classroom" width="820">
 
 </div>
 
@@ -28,7 +28,8 @@
 | 📋 | **Room directory** | 59 rooms grouped by floor and corridor, with their capacity |
 | 📅 | **Weekly schedule** | Sunday → Thursday, 08:00–19:00. You can browse the current week and the next 3 |
 | ⚡ | **Instant booking** | Book 1–4 consecutive hours with a purpose. Conflicts are rejected atomically |
-| ↩️ | **Cancellation** | Owners cancel their own bookings. Admins can cancel any booking |
+| ↩️ | **Cancellation** | Teachers can cancel their own bookings, and nobody else's |
+| 🌐 | **Arabic and English** | One button switches the whole interface, its direction (RTL/LTR) and the server's messages |
 | 🔍 | **Search & filters** | Find a room by number or corridor, filter by capacity, jump back to recently viewed rooms |
 | 🔐 | **Secure accounts** | Hashed passwords, signed expiring tokens revoked on logout, server-side permission checks |
 | 🛡️ | **Abuse protection** | Login lockout and rate limits, per-teacher booking quota, strict security headers (CSP) |
@@ -79,7 +80,7 @@ Open **http://127.0.0.1:5000**. The SQLite database is created and filled with d
 | Role | Email | Password |
 |---|---|---|
 | 👨‍🏫 Teacher | `teacher@demo.local` | `teacher123` |
-| 🛡️ Admin | `admin@demo.local` | `admin123` |
+| 👩‍🏫 Another teacher | `teacher2@demo.local` | `teacher123` |
 
 > [!WARNING]
 > These accounts are for local demos only. Replace the demo users before deploying anywhere, and set your own `SECRET_KEY`.
@@ -128,7 +129,7 @@ You configure everything with environment variables. See [`.env.example`](.env.e
 | `DATABASE_PATH` | `backend/instance/database.db` | Location of the SQLite file |
 | `SEED_DEMO_BOOKINGS` | `1` | Adds sample bookings when the database is created |
 | `TOKEN_MAX_AGE` | `28800` | How long a session lasts, in seconds |
-| `MAX_FUTURE_HOURS_PER_USER` | `20` | Upcoming booked hours a teacher may hold (admins: unlimited) |
+| `MAX_FUTURE_HOURS_PER_USER` | `20` | Upcoming booked hours a teacher may hold |
 | `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies whose `X-Forwarded-For` is trusted (`1` behind Caddy) |
 | `LOGIN_*`, `WRITE_LIMIT_*` | see `.env.example` | Brute-force lockout and rate limits |
 
@@ -138,7 +139,7 @@ The booking rules (opening hours, maximum duration, how many weeks ahead you can
 
 ```
 backend/    Flask REST API + static file server (application factory, blueprint, pytest)
-frontend/   Plain HTML / CSS / JavaScript, Arabic right-to-left (RTL), no build step
+frontend/   Plain HTML / CSS / JavaScript, Arabic (RTL) and English (LTR), no build step
 deploy/     Caddyfile (HTTPS reverse proxy) and the PythonAnywhere deployment guide
 loadtest/   Locust scenarios + "worst day" contention script
 tools/      Asset generators (icon subset, CSS/JS cache-busting stamps)
@@ -156,10 +157,12 @@ Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data model, the bo
 
 ## 🧪 Testing
 
-The suite has **73 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, asset stamps, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
+The suite has **81 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, asset stamps, translations, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
 
 > [!IMPORTANT]
 > After editing any file in `frontend/css` or `frontend/js`, run `python tools/stamp_assets.py` from the project root. It updates the `?v=` stamps that make browsers fetch the new version. The tests fail if a stamp is out of date.
+>
+> New text needs an English version: add it to `frontend/js/i18n.js` (pages) or `backend/classroom_booking/i18n.py` (API). The tests fail if one is missing.
 
 Load tests live in [`loadtest/`](loadtest/) (`pip install -r loadtest/requirements.txt`).
 
@@ -171,7 +174,6 @@ pytest -v
 
 ## 🗺️ Roadmap
 
-- [ ] An admin dashboard to manage rooms and users
 - [ ] A "My bookings" page
 - [ ] Email notifications for confirmations and cancellations
 - [ ] Recurring bookings (every week for a semester)

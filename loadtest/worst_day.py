@@ -123,9 +123,9 @@ def main():
         f"/halls/{['1204', '1206', '1530'][i % 3]}/schedule?week_offset={i % 4}", token=tokens[i])))
 
     # Invariants checked against the API itself.
-    admin = call("/auth/login", {"email": "admin@demo.local", "password": "admin123"})[1].get("token")
+    reader = tokens[0]
     for hall in ("1530", "1531", "1532"):
-        data = call(f"/halls/{hall}/schedule?week_offset=1", token=admin)[1]
+        data = call(f"/halls/{hall}/schedule?week_offset=1", token=reader)[1]
         groups = Counter(s["booking"]["group_id"] for d in data["days"] for s in d["slots"] if s.get("booking"))
         print(f"   hall {hall}: {sum(groups.values())} booked hours in {len(groups)} bookings")
         if hall == "1531" and any(size != 3 for size in groups.values()):

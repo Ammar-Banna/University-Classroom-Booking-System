@@ -3,7 +3,7 @@
  *
  * Included in the <head> of pages that require a signed-in user so the
  * redirect happens before the page renders. It runs before api.js, so it
- * reads localStorage directly (same key as Session in api.js).
+ * reads localStorage directly (same key as Session in api.js). i18n.js comes first.
  */
 (function guardProtectedPage() {
     let session = null;
@@ -15,7 +15,7 @@
 
     if (!session || !session.token) {
         sessionStorage.setItem('redirectUrl', window.location.href);
-        sessionStorage.setItem('flashMessage', 'الرجاء تسجيل الدخول أولاً للوصول إلى هذه الصفحة.');
+        sessionStorage.setItem('flashMessage', t('الرجاء تسجيل الدخول أولاً للوصول إلى هذه الصفحة.'));
         window.location.replace('login.html');
     }
 })();

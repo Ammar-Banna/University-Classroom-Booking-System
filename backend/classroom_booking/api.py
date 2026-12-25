@@ -9,9 +9,10 @@ from datetime import datetime, timedelta
 from flask import Blueprint, current_app, g, jsonify, request
 
 from . import ratelimit, scheduling
-from .auth import issue_token, login_required, public_user, verify_password
+from .auth import is_disabled, issue_token, login_required, public_user, verify_password
 from .database import get_db, insert_booking_rows, log_action
 from .errors import ApiError
+from .i18n import translate as _
 from .time_utils import now
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -25,7 +26,7 @@ MAX_PURPOSE_LENGTH = 300
 def _json_body() -> dict:
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        raise ApiError("صيغة الطلب غير صحيحة (JSON مطلوب)", 400)
+        raise ApiError(_("صيغة الطلب غير صحيحة (JSON مطلوب)"), 400)
     return data
 
 
@@ -34,17 +35,17 @@ def _get_hall_or_404(hall_id: str) -> sqlite3.Row:
         "SELECT id, capacity, corridor, floor FROM halls WHERE id = ?", (hall_id,)
     ).fetchone()
     if hall is None:
-        raise ApiError("القاعة غير موجودة", 404)
+        raise ApiError(_("القاعة غير موجودة"), 404)
     return hall
 
 
 def _as_int(value: object, field: str) -> int:
     if isinstance(value, bool):
-        raise ApiError(f"قيمة غير صالحة للحقل {field}", 400)
+        raise ApiError(_("قيمة غير صالحة للحقل {field}", field=field), 400)
     try:
         return int(value)  # accepts 3 or "3"
     except (TypeError, ValueError):
-        raise ApiError(f"قيمة غير صالحة للحقل {field}", 400) from None
+        raise ApiError(_("قيمة غير صالحة للحقل {field}", field=field), 400) from None
 
 
 def _no_store(response):
@@ -61,16 +62,12 @@ def _future_hours(db: sqlite3.Connection, user_id: int, current: datetime) -> in
     ).fetchone()[0]
 
 
-def _quota_limit(user: sqlite3.Row) -> int | None:
-    return None if user["role"] == "admin" else current_app.config["MAX_FUTURE_HOURS_PER_USER"]
-
-
 def _check_write_rate(user_id: int) -> None:
     if not ratelimit.enabled():
         return
     window = ratelimit.hit("write", str(user_id), window=60)
     if window.count > current_app.config["WRITE_LIMIT_PER_USER_PER_MINUTE"]:
-        raise ratelimit.too_many(window.retry_after, "طلبات كثيرة خلال وقت قصير. الرجاء الانتظار قليلاً ثم المحاولة.")
+        raise ratelimit.too_many(window.retry_after, _("طلبات كثيرة خلال وقت قصير. الرجاء الانتظار قليلاً ثم المحاولة."))
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +108,7 @@ def login():
     email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
     if not email or not password:
-        raise ApiError("الرجاء إدخال البريد الإلكتروني وكلمة المرور", 400)
+        raise ApiError(_("الرجاء إدخال البريد الإلكتروني وكلمة المرور"), 400)
 
     cfg = current_app.config
     ip = request.remote_addr or "unknown"
@@ -126,17 +123,21 @@ def login():
             retry = max(account_ip.retry_after, account.retry_after)
             raise ratelimit.too_many(
                 retry,
-                f"تم إيقاف تسجيل الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. "
-                f"حاول بعد {max(1, round(retry / 60))} دقيقة.",
+                _(
+                    "تم إيقاف تسجيل الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد {minutes} دقيقة.",
+                    minutes=max(1, round(retry / 60)),
+                ),
             )
 
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    if user is not None and is_disabled(user["email"]):
+        user = None  # same answer (and timing) as an unknown account
     if not verify_password(user, password):
         if ratelimit.enabled():
             ratelimit.hit("login-fail", email, ip, window=window)
             ratelimit.hit("login-fail-account", email, window=window)
-        raise ApiError("البريد الإلكتروني أو كلمة المرور غير صحيحة", 401)
+        raise ApiError(_("البريد الإلكتروني أو كلمة المرور غير صحيحة"), 401)
 
     if ratelimit.enabled():
         ratelimit.reset("login-fail", email, ip)
@@ -157,13 +158,13 @@ def logout():
     db.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?", (g.user["id"],))
     log_action(db, g.user["id"], "logout")
     db.commit()
-    return jsonify({"message": "تم تسجيل الخروج"})
+    return jsonify({"message": _("تم تسجيل الخروج")})
 
 
 @bp.get("/auth/me")
 @login_required
 def me():
-    limit = _quota_limit(g.user)
+    limit = current_app.config["MAX_FUTURE_HOURS_PER_USER"]
     used = _future_hours(get_db(), g.user["id"], now())
     return _no_store(
         jsonify(
@@ -172,7 +173,7 @@ def me():
                 "booking_quota": {
                     "used": used,
                     "limit": limit,
-                    "remaining": None if limit is None else max(0, limit - used),
+                    "remaining": max(0, limit - used),
                 },
             }
         )
@@ -211,7 +212,7 @@ def hall_schedule(hall_id: str):
     week_offset = request.args.get("week_offset", 0)
     week_offset = _as_int(week_offset, "week_offset")
     if not 0 <= week_offset <= cfg["MAX_WEEKS_AHEAD"]:
-        raise ApiError("الأسبوع المطلوب خارج نطاق الحجز المسموح", 400)
+        raise ApiError(_("الأسبوع المطلوب خارج نطاق الحجز المسموح"), 400)
 
     current = now()
     start = scheduling.week_start(current.date(), week_offset)
@@ -228,7 +229,6 @@ def hall_schedule(hall_id: str):
     ).fetchall()
     bookings = {(row["date"], scheduling.time_to_hour(row["start_time"])): row for row in rows}
 
-    is_admin = g.user["role"] == "admin"
     days = []
     for day in scheduling.working_days(start):
         day_date = scheduling.parse_iso_date(day["date"])
@@ -244,12 +244,12 @@ def hall_schedule(hall_id: str):
                     "group_id": booking["group_id"],
                     "user_name": booking["user_name"],
                     "is_mine": is_mine,
-                    "can_cancel": (is_mine or is_admin) and not past,
-                    # The purpose is only shown to the owner and to administrators.
-                    "purpose": booking["purpose"] if (is_mine or is_admin) else None,
+                    "can_cancel": is_mine and not past,
+                    # The purpose is only shown to the owner.
+                    "purpose": booking["purpose"] if is_mine else None,
                 }
             slots.append(slot)
-        days.append({**day, "slots": slots})
+        days.append({**day, "name": _(day["name"]), "slots": slots})
 
     return _no_store(
         jsonify(
@@ -279,30 +279,30 @@ def create_booking():
     hall = _get_hall_or_404(str(data.get("hall_id") or ""))
     booking_date = scheduling.parse_iso_date(data.get("date"))
     if booking_date is None:
-        raise ApiError("تاريخ الحجز غير صالح", 400)
+        raise ApiError(_("تاريخ الحجز غير صالح"), 400)
     start_hour = _as_int(data.get("start_hour"), "start_hour")
     duration = _as_int(data.get("duration", 1), "duration")
     purpose = str(data.get("purpose") or "").strip()
 
     if not purpose:
-        raise ApiError("الرجاء كتابة الغرض من الحجز", 400)
+        raise ApiError(_("الرجاء كتابة الغرض من الحجز"), 400)
     if len(purpose) > MAX_PURPOSE_LENGTH:
-        raise ApiError(f"الغرض من الحجز يجب ألا يتجاوز {MAX_PURPOSE_LENGTH} حرفاً", 400)
+        raise ApiError(_("الغرض من الحجز يجب ألا يتجاوز {limit} حرفاً", limit=MAX_PURPOSE_LENGTH), 400)
     if not 1 <= duration <= cfg["MAX_DURATION_HOURS"]:
-        raise ApiError(f"مدة الحجز يجب أن تكون بين 1 و {cfg['MAX_DURATION_HOURS']} ساعات", 400)
+        raise ApiError(_("مدة الحجز يجب أن تكون بين 1 و {limit} ساعات", limit=cfg["MAX_DURATION_HOURS"]), 400)
     if not cfg["FIRST_HOUR"] <= start_hour < cfg["LAST_HOUR"]:
-        raise ApiError("وقت بداية الحجز خارج ساعات الدوام", 400)
+        raise ApiError(_("وقت بداية الحجز خارج ساعات الدوام"), 400)
     if start_hour + duration > cfg["LAST_HOUR"]:
-        raise ApiError("مدة الحجز تتجاوز نهاية ساعات الدوام", 400)
+        raise ApiError(_("مدة الحجز تتجاوز نهاية ساعات الدوام"), 400)
     if not scheduling.is_working_day(booking_date):
-        raise ApiError("لا يمكن الحجز في أيام الإجازة الأسبوعية", 400)
+        raise ApiError(_("لا يمكن الحجز في أيام الإجازة الأسبوعية"), 400)
 
     current = now()
     if scheduling.is_past_slot(booking_date, start_hour, current):
-        raise ApiError("لا يمكن الحجز في وقت مضى", 400)
+        raise ApiError(_("لا يمكن الحجز في وقت مضى"), 400)
     last_bookable_day = scheduling.week_start(current.date(), cfg["MAX_WEEKS_AHEAD"]) + timedelta(days=6)
     if booking_date > last_bookable_day:
-        raise ApiError("تاريخ الحجز أبعد من الفترة المسموح بها", 400)
+        raise ApiError(_("تاريخ الحجز أبعد من الفترة المسموح بها"), 400)
 
     _check_write_rate(g.user["id"])
 
@@ -313,15 +313,18 @@ def create_booking():
     db.commit()
     db.execute("BEGIN IMMEDIATE")
     try:
-        limit = _quota_limit(g.user)
-        if limit is not None:
-            used = _future_hours(db, g.user["id"], current)
-            if used + duration > limit:
-                raise ApiError(
-                    f"تجاوزت الحد الأقصى للحجوزات القادمة ({limit} ساعة). لديك {used} ساعة محجوزة؛ "
-                    f"ألغِ بعضها أو انتظر حتى تنتهي.",
-                    409,
-                )
+        limit = cfg["MAX_FUTURE_HOURS_PER_USER"]
+        used = _future_hours(db, g.user["id"], current)
+        if used + duration > limit:
+            raise ApiError(
+                _(
+                    "تجاوزت الحد الأقصى للحجوزات القادمة ({limit} ساعة). لديك {used} ساعة محجوزة؛ "
+                    "ألغِ بعضها أو انتظر حتى تنتهي.",
+                    limit=limit,
+                    used=used,
+                ),
+                409,
+            )
         ids = insert_booking_rows(
             db,
             hall_id=hall["id"],
@@ -335,36 +338,36 @@ def create_booking():
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
-        raise ApiError("بعض الساعات المطلوبة محجوزة بالفعل، الرجاء اختيار وقت آخر", 409) from None
+        raise ApiError(_("بعض الساعات المطلوبة محجوزة بالفعل، الرجاء اختيار وقت آخر"), 409) from None
     except Exception:
         db.rollback()
         raise
 
-    return jsonify({"message": "تم الحجز بنجاح", "booking_ids": ids}), 201
+    return jsonify({"message": _("تم الحجز بنجاح"), "booking_ids": ids}), 201
 
 
 @bp.delete("/bookings/<int:booking_id>")
 @login_required
 def cancel_booking(booking_id: int):
-    """Cancel one booked hour. Only its owner or an administrator may do this."""
+    """Cancel one booked hour. Only its owner may do this."""
     _check_write_rate(g.user["id"])
     db = get_db()
     booking = db.execute(
         "SELECT id, user_id, hall_id, date, start_time FROM bookings WHERE id = ?", (booking_id,)
     ).fetchone()
     if booking is None:
-        raise ApiError("الحجز غير موجود", 404)
-    if booking["user_id"] != g.user["id"] and g.user["role"] != "admin":
-        raise ApiError("لا تملك صلاحية إلغاء هذا الحجز", 403)
+        raise ApiError(_("الحجز غير موجود"), 404)
+    if booking["user_id"] != g.user["id"]:
+        raise ApiError(_("لا تملك صلاحية إلغاء هذا الحجز"), 403)
 
     booking_date = scheduling.parse_iso_date(booking["date"])
     if scheduling.is_past_slot(booking_date, scheduling.time_to_hour(booking["start_time"]), now()):
-        raise ApiError("لا يمكن إلغاء حجز انتهى وقته", 400)
+        raise ApiError(_("لا يمكن إلغاء حجز انتهى وقته"), 400)
 
     # Conditional delete: if a concurrent request removed it first, report 404.
     if db.execute("DELETE FROM bookings WHERE id = ?", (booking_id,)).rowcount == 0:
         db.rollback()
-        raise ApiError("الحجز غير موجود", 404)
+        raise ApiError(_("الحجز غير موجود"), 404)
     log_action(db, g.user["id"], f"cancel booking={booking_id} hall={booking['hall_id']}")
     db.commit()
-    return jsonify({"message": "تم إلغاء الحجز بنجاح"})
+    return jsonify({"message": _("تم إلغاء الحجز بنجاح")})
