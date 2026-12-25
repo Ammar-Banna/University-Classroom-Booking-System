@@ -35,7 +35,7 @@
 | 🚦 | **Built for peak load** | Load-tested with 600 concurrent users (zero errors). When 200 users race for one slot, exactly one wins |
 | 🔒 | **Private by design** | No third-party requests: fonts, icons and images are self-hosted; no trackers |
 | ♿ | **Accessible** | WCAG AA contrast, keyboard-friendly tabs and dialogs, labelled slots. axe-core: 0 violations |
-| 📱 | **Responsive** | Works on mobile, with 44 px touch targets and an offline banner |
+| 📱 | **Responsive** | Works on mobile, with a compact schedule, a pinned time column, large touch targets (36 px schedule slots, 44 px main controls) and an offline banner |
 
 ## 📸 Screenshots
 
@@ -82,7 +82,7 @@ Open **http://127.0.0.1:5000**. The SQLite database is created and filled with d
 | 🛡️ Admin | `admin@demo.local` | `admin123` |
 
 > [!WARNING]
-> These accounts are for local demos only. Set a strong `SECRET_KEY` and replace the demo users before deploying anywhere.
+> These accounts are for local demos only. Replace the demo users before deploying anywhere, and set your own `SECRET_KEY`.
 
 ### 🛠️ Useful commands
 
@@ -112,13 +112,17 @@ docker compose --profile monitoring up -d   # optional: Uptime Kuma on 127.0.0.1
 
 Copy the `backups` volume off the server regularly. The full checklist, measured limits and known risks are in **[docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md)**.
 
+## 🔄 Automatic deployment (PythonAnywhere)
+
+Every merge into `main` runs the tests and then deploys to PythonAnywhere through its API, with no console. The workflow uploads only the changed files, copies the database first, checks `/api/health` and a demo login, and rolls back if a check fails. Setup and troubleshooting (in Arabic): **[deploy/pythonanywhere/README.md](deploy/pythonanywhere/README.md)**.
+
 ## ⚙️ Configuration
 
 You configure everything with environment variables. See [`.env.example`](.env.example) for the full list.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SECRET_KEY` | dev value | Signs login tokens. **Change it in production** |
+| `SECRET_KEY` | random, generated on first start | Signs login tokens. Saved next to the database when unset; Docker Compose requires you to set it |
 | `PORT` / `HOST` | `5000` / `127.0.0.1` | Where the server listens |
 | `FLASK_DEBUG` | `0` | Turns on auto-reload and the debugger |
 | `DATABASE_PATH` | `backend/instance/database.db` | Location of the SQLite file |
@@ -135,7 +139,7 @@ The booking rules (opening hours, maximum duration, how many weeks ahead you can
 ```
 backend/    Flask REST API + static file server (application factory, blueprint, pytest)
 frontend/   Plain HTML / CSS / JavaScript, Arabic right-to-left (RTL), no build step
-deploy/     Caddyfile (HTTPS reverse proxy)
+deploy/     Caddyfile (HTTPS reverse proxy) and the PythonAnywhere deployment guide
 loadtest/   Locust scenarios + "worst day" contention script
 tools/      Asset generators (icon subset, CSS/JS cache-busting stamps)
 docs/       API reference, architecture, production readiness, screenshots
@@ -152,7 +156,10 @@ Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data model, the bo
 
 ## 🧪 Testing
 
-The suite has **70 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
+The suite has **73 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, asset stamps, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
+
+> [!IMPORTANT]
+> After editing any file in `frontend/css` or `frontend/js`, run `python tools/stamp_assets.py` from the project root. It updates the `?v=` stamps that make browsers fetch the new version. The tests fail if a stamp is out of date.
 
 Load tests live in [`loadtest/`](loadtest/) (`pip install -r loadtest/requirements.txt`).
 

@@ -128,7 +128,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 | Loading | ✅ Skeletons with the final layout (no jumps); one request per schedule view |
 | Errors | ✅ Inline validation with a character counter; specific messages for 401/404/409/413/429/5xx/timeout/offline; retry buttons; an offline banner |
 | Motion | ✅ ≤ 200 ms transitions, press feedback `scale(.97)`, `prefers-reduced-motion` turns off all animation |
-| Touch | ✅ 44 px minimum targets |
+| Touch | ✅ 44 px main controls; 36 px schedule slots on phones (WCAG 2.2 AA minimum: 24 px) |
 | Real-data edge cases | ✅ Long names truncated with the full text in `title`; Arabic-Indic digits accepted in search; stale `?week=` links fall back to the current week; cancelling an already-cancelled booking is explained |
 | Palette | ✅ Brand colours kept; only failing pairs changed |
 
@@ -136,7 +136,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 
 | Item | Status |
 |---|---|
-| Tests | ✅ 70 tests (API, security, operations), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
+| Tests | ✅ 73 tests (API, security, operations, asset stamps), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
 | Schema changes | ✅ Versioned migrations (`PRAGMA user_version`), tested on a real v1.0 database |
 | Config | ✅ Every limit is an environment variable (`.env.example`); the frontend reads the rules from `/api/config` |
 | Regressions | ✅ Test that fails if any page loads a third-party resource |
