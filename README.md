@@ -12,6 +12,8 @@
 ![RTL](https://img.shields.io/badge/UI-Arabic_|_English-8c321e)
 ![License](https://img.shields.io/badge/License-All_Rights_Reserved-red)
 
+### 🌐 [Live demo: ammarmbanna.pythonanywhere.com](https://ammarmbanna.pythonanywhere.com)
+
 [العربية](README.ar.md) · [API Reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Production readiness](docs/PRODUCTION-READINESS.md)
 
 <img src="docs/screenshots/room-schedule-en.png" alt="Weekly schedule of a classroom" width="820">
