@@ -20,6 +20,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database import get_db
 from .errors import ApiError
+from .i18n import translate as _
 
 _TOKEN_SALT = "classroom-booking-auth"
 
@@ -30,6 +31,11 @@ _DUMMY_HASH = generate_password_hash("timing-equaliser-not-a-real-password")
 
 def _serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt=_TOKEN_SALT)
+
+
+def is_disabled(email: str) -> bool:
+    """Accounts that may never sign in, even if they exist in the database."""
+    return email.lower() in current_app.config["DISABLED_ACCOUNTS"]
 
 
 def issue_token(user: sqlite3.Row) -> str:
@@ -52,11 +58,13 @@ def _user_from_token(token: str) -> sqlite3.Row | None:
     if not isinstance(payload, dict):
         return None
     user = get_db().execute(
-        "SELECT id, name, email, university_id, role, token_version FROM users WHERE id = ?",
+        "SELECT id, name, email, university_id, token_version FROM users WHERE id = ?",
         (payload.get("uid"),),
     ).fetchone()
     if user is None or user["token_version"] != payload.get("v", 0):
         return None  # account deleted, or the token was revoked by a logout
+    if is_disabled(user["email"]):
+        return None
     return user
 
 
@@ -67,7 +75,7 @@ def public_user(row: sqlite3.Row) -> dict:
         "name": row["name"],
         "email": row["email"],
         "university_id": row["university_id"],
-        "role": row["role"],
+        "role": "teacher",  # the only role: every account has the same permissions
     }
 
 
@@ -77,10 +85,10 @@ def login_required(view: Callable) -> Callable:
     @wraps(view)
     def wrapped(*args, **kwargs):
         header = request.headers.get("Authorization", "")
-        scheme, _, token = header.partition(" ")
+        scheme, _sep, token = header.partition(" ")
         user = _user_from_token(token.strip()) if scheme.lower() == "bearer" and token else None
         if user is None:
-            raise ApiError("انتهت الجلسة أو لم يتم تسجيل الدخول. الرجاء تسجيل الدخول مجدداً.", 401)
+            raise ApiError(_("انتهت الجلسة أو لم يتم تسجيل الدخول. الرجاء تسجيل الدخول مجدداً."), 401)
         g.user = user
         return view(*args, **kwargs)
 

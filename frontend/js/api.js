@@ -67,12 +67,12 @@ class ApiError extends Error {
 /** Requests that take longer than this are aborted with a clear message. */
 const REQUEST_TIMEOUT_MS = 15000;
 
-/** "Retry-After: 90" → "دقيقتين تقريبًا" style hint for rate-limit messages. */
+/** "Retry-After: 90" → " Try again in 2 min." for rate-limit messages. */
 function retryAfterHint(response) {
     const seconds = Number.parseInt(response.headers.get('Retry-After'), 10);
     if (!Number.isFinite(seconds) || seconds <= 0) return '';
-    if (seconds < 60) return ` حاول مجددًا بعد ${seconds} ثانية.`;
-    return ` حاول مجددًا بعد ${Math.ceil(seconds / 60)} دقيقة.`;
+    if (seconds < 60) return ` ${t('حاول مجددًا بعد {n} ثانية.', { n: seconds })}`;
+    return ` ${t('حاول مجددًا بعد {n} دقيقة.', { n: Math.ceil(seconds / 60) })}`;
 }
 
 /**
@@ -80,7 +80,7 @@ function retryAfterHint(response) {
  * errors (`{"error": "..."}`) into thrown ApiError instances.
  */
 async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQUEST_TIMEOUT_MS } = {}) {
-    const headers = { Accept: 'application/json' };
+    const headers = { Accept: 'application/json', 'Accept-Language': LANG };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     const session = Session.get();
@@ -102,12 +102,12 @@ async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQ
         });
     } catch (error) {
         if (error.name === 'AbortError') {
-            throw new ApiError('استغرق الخادم وقتًا أطول من المعتاد. تحقق من الاتصال ثم أعد المحاولة.', 0);
+            throw new ApiError(t('استغرق الخادم وقتًا أطول من المعتاد. تحقق من الاتصال ثم أعد المحاولة.'), 0);
         }
         if (!navigator.onLine) {
-            throw new ApiError('لا يوجد اتصال بالإنترنت. أعد المحاولة بعد عودة الاتصال.', 0);
+            throw new ApiError(t('لا يوجد اتصال بالإنترنت. أعد المحاولة بعد عودة الاتصال.'), 0);
         }
-        throw new ApiError('تعذّر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.', 0);
+        throw new ApiError(t('تعذّر الاتصال بالخادم. تأكد من تشغيل الخادم ثم أعد المحاولة.'), 0);
     } finally {
         clearTimeout(timer);
     }
@@ -117,22 +117,22 @@ async function apiFetch(path, { method = 'GET', body, auth = true, timeout = REQ
     if (response.status === 401 && auth) {
         // Token missing, expired or revoked: force a fresh login.
         Session.clear();
-        redirectToLogin(data.error || 'انتهت الجلسة، الرجاء تسجيل الدخول مجدداً.');
+        redirectToLogin(data.error || t('انتهت الجلسة، الرجاء تسجيل الدخول مجدداً.'));
         throw new ApiError(data.error || 'Unauthorized', 401);
     }
     if (response.status === 429) {
-        const message = data.error || 'طلبات كثيرة في وقت قصير.';
+        const message = data.error || t('طلبات كثيرة في وقت قصير.');
         // Add the wait time unless the server message already states it.
-        throw new ApiError(/بعد \d/.test(message) ? message : message + retryAfterHint(response), 429);
+        throw new ApiError(/(بعد|in) \d/.test(message) ? message : message + retryAfterHint(response), 429);
     }
     if (response.status === 413) {
-        throw new ApiError(data.error || 'حجم البيانات المرسلة أكبر من المسموح.', 413);
+        throw new ApiError(data.error || t('حجم البيانات المرسلة أكبر من المسموح.'), 413);
     }
     if (response.status >= 500) {
-        throw new ApiError('حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.', response.status);
+        throw new ApiError(t('حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.'), response.status);
     }
     if (!response.ok) {
-        throw new ApiError(data.error || `خطأ غير متوقع (${response.status})`, response.status);
+        throw new ApiError(data.error || t('خطأ غير متوقع ({status})', { status: response.status }), response.status);
     }
     return data;
 }
@@ -174,21 +174,25 @@ function formatSlot(hour, duration = 1) {
 
 /** 9 → "ص" (AM) / 13 → "م" (PM) */
 function periodLabel(hour) {
-    return hour < 12 ? 'ص' : 'م';
+    return hour < 12 ? t('ص') : t('م');
 }
 
 /** (11, 3) → "من 11:00 ص إلى 02:00 م" */
 function formatTimeRange(hour, duration = 1) {
     const end = hour + duration;
-    return `من ${formatHour(hour)} ${periodLabel(hour)} إلى ${formatHour(end)} ${periodLabel(end)}`;
+    return t('من {from} إلى {to}', {
+        from: `${formatHour(hour)} ${periodLabel(hour)}`,
+        to: `${formatHour(end)} ${periodLabel(end)}`,
+    });
 }
 
-const dateFormatter = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
+const DATE_LOCALE = LANG === 'en' ? 'en-GB' : 'ar-SA-u-ca-gregory-nu-latn';
+const dateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
 });
-const shortDateFormatter = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
+const shortDateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
     day: 'numeric',
     month: 'short',
 });

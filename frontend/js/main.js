@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnRight = document.getElementById('btnRight');
     if (!container) return;
 
-    // "ابدأ الآن" reveals the two navigation buttons.
+    // "Get started" reveals the two navigation buttons.
     startButton.addEventListener('click', () => {
         startButton.classList.add('is-hidden');
         setTimeout(() => navButtons.classList.add('is-visible'), 150);

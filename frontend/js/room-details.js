@@ -5,7 +5,7 @@
  * and whether the current user may cancel it, so the grid only renders.
  * One request per week: the schedule response also carries the hall details.
  */
-const FLOOR_NAMES = { G: 'الطابق الأرضي', F1: 'الطابق الأول' };
+const FLOOR_NAMES = { G: t('الطابق الأرضي'), F1: t('الطابق الأول') };
 const RECENT_HALLS_KEY = 'classroomBooking.recentHalls';
 
 /** Remember the last halls the user opened (shown on rooms.html). */
@@ -46,33 +46,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 <i class="fa-solid fa-circle-exclamation"></i>
                 <h2>${escapeHtml(title)}</h2>
                 <p>${escapeHtml(message)}</p>
-                <a class="btn btn-primary" href="rooms.html">العودة لقائمة القاعات</a>
+                <a class="btn btn-primary" href="rooms.html">${t('العودة لقائمة القاعات')}</a>
             </div>`;
     }
 
     if (!hallId) {
-        showFatalError('القاعة غير محددة', 'الرجاء اختيار قاعة من القائمة أو الخريطة.');
+        showFatalError(t('القاعة غير محددة'), t('الرجاء اختيار قاعة من القائمة أو الخريطة.'));
         return;
     }
 
     function showHall(hall) {
         if (hallShown) return;
         hallShown = true;
-        document.title = `القاعة ${hall.id} | نظام حجز القاعات`;
+        document.title = `${t('القاعة {id}', { id: hall.id })} | ${t('نظام حجز القاعات')}`;
         titleElem.textContent = hall.id;
-        capacityElem.textContent = `${hall.capacity} طالب`;
-        floorElem.textContent = `${FLOOR_NAMES[hall.floor] || hall.floor} — ممر ${hall.corridor}`;
+        capacityElem.textContent = t('{n} طالب', { n: hall.capacity });
+        floorElem.textContent = t('{floor} — ممر {corridor}', {
+            floor: FLOOR_NAMES[hall.floor] || hall.floor,
+            corridor: hall.corridor,
+        });
         rememberHall(hall.id);
     }
 
-    /** "الأسبوع الحالي" / "الأسبوع القادم" / "بعد 3 أسابيع" relative to today. */
+    /** "This week" / "Next week" / "In 3 weeks", relative to today. */
     function weekLabel(startIso, endIso) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        if (parseIsoDate(startIso) <= today && today <= parseIsoDate(endIso)) return 'الأسبوع الحالي';
+        if (parseIsoDate(startIso) <= today && today <= parseIsoDate(endIso)) return t('الأسبوع الحالي');
         const weeksAhead = Math.ceil((parseIsoDate(startIso) - today) / (7 * 24 * 60 * 60 * 1000));
-        if (weeksAhead <= 1) return 'الأسبوع القادم';
-        return weeksAhead === 2 ? 'بعد أسبوعين' : `بعد ${weeksAhead} أسابيع`;
+        if (weeksAhead <= 1) return t('الأسبوع القادم');
+        return weeksAhead === 2 ? t('بعد أسبوعين') : t('بعد {n} أسابيع', { n: weeksAhead });
     }
 
     /** Placeholder rows with the final layout, so nothing jumps when data arrives. */
@@ -86,41 +89,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderCell(day, slot) {
         const booking = slot.booking;
-        const when = `${day.name} ${formatShortDate(day.date)}، ${formatTimeRange(slot.hour)}`;
+        const when = t('{day} {date}، {time}', {
+            day: day.name,
+            date: formatShortDate(day.date),
+            time: formatTimeRange(slot.hour),
+        });
         const name = booking ? escapeHtml(booking.user_name) : '';
 
         if (slot.status === 'past') {
             return booking
                 ? `<td class="slot slot--past"><span class="slot__name" title="${name}">${name}</span></td>`
-                : '<td class="slot slot--past"><span aria-hidden="true">—</span><span class="visually-hidden">انتهى الوقت</span></td>';
+                : `<td class="slot slot--past"><span aria-hidden="true">—</span><span class="visually-hidden">${t('انتهى الوقت')}</span></td>`;
         }
 
         if (slot.status === 'booked') {
             const purpose = booking.purpose ? ` — ${escapeHtml(booking.purpose)}` : '';
             if (booking.can_cancel) {
-                const css = booking.is_mine ? 'btn-cancel-slot' : 'btn-cancel-slot btn-cancel-slot--admin';
-                const owner = booking.is_mine ? 'حجزك' : `حجز ${name}`;
                 return `
                     <td class="slot">
-                        <button type="button" class="${css}" data-booking-id="${booking.id}"
-                            data-when="${escapeHtml(when)}" data-owner="${booking.is_mine ? '' : name}"
-                            aria-label="إلغاء ${owner}، ${escapeHtml(when)}" title="${name}${purpose}">
-                            إلغاء الحجز<small class="slot__name">${name}</small>
+                        <button type="button" class="btn-cancel-slot" data-booking-id="${booking.id}"
+                            data-when="${escapeHtml(when)}"
+                            aria-label="${escapeHtml(t('إلغاء حجزك، {when}', { when }))}" title="${name}${purpose}">
+                            ${t('إلغاء الحجز')}<small class="slot__name">${name}</small>
                         </button>
                     </td>`;
             }
-            return `<td class="slot slot--booked" title="${name}${purpose}"><span class="slot__name">${name}</span><span class="visually-hidden">، محجوز</span></td>`;
+            return `<td class="slot slot--booked" title="${name}${purpose}"><span class="slot__name">${name}</span><span class="visually-hidden"> (${t('محجوز')})</span></td>`;
         }
 
         const href = `reservation.html?id=${encodeURIComponent(hallId)}&date=${day.date}&hour=${slot.hour}&week=${weekOffset}`;
-        return `<td class="slot"><a class="btn-book-slot" href="${href}" aria-label="حجز ${escapeHtml(when)}">حجز</a></td>`;
+        return `<td class="slot"><a class="btn-book-slot" href="${href}" aria-label="${escapeHtml(t('حجز {when}', { when }))}">${t('حجز')}</a></td>`;
     }
 
     function updateWeekButtons(offset, maxOffset) {
         prevBtn.disabled = offset <= 0;
         nextBtn.disabled = offset >= maxOffset;
-        prevBtn.title = prevBtn.disabled ? 'لا يمكن عرض الأسابيع السابقة' : 'الأسبوع السابق';
-        nextBtn.title = nextBtn.disabled ? `يمكن الحجز حتى ${maxOffset} أسابيع قادمة فقط` : 'الأسبوع القادم';
+        prevBtn.title = prevBtn.disabled ? t('لا يمكن عرض الأسابيع السابقة') : t('الأسبوع السابق');
+        nextBtn.title = nextBtn.disabled ? t('يمكن الحجز حتى {n} أسابيع قادمة فقط', { n: maxOffset }) : t('الأسبوع القادم');
     }
 
     async function renderWeek() {
@@ -143,15 +148,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             if (error.status === 404) {
-                showFatalError('القاعة غير موجودة', 'الرجاء التأكد من الرابط والمحاولة مرة أخرى.');
+                showFatalError(t('القاعة غير موجودة'), t('الرجاء التأكد من الرابط والمحاولة مرة أخرى.'));
                 return;
             }
             if (!hallShown && error.status !== 401) {
-                showFatalError('تعذّر تحميل بيانات القاعة', error.message);
+                showFatalError(t('تعذّر تحميل بيانات القاعة'), error.message);
                 return;
             }
             body.innerHTML = `<tr><td colspan="6" class="schedule-message">${escapeHtml(error.message)}
-                <button type="button" class="btn btn-secondary btn-retry">إعادة المحاولة</button></td></tr>`;
+                <button type="button" class="btn btn-secondary btn-retry">${t('إعادة المحاولة')}</button></td></tr>`;
             updateWeekButtons(weekOffset, Infinity);
             return;
         }
@@ -165,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.history.replaceState(null, '', url);
 
         headRow.innerHTML =
-            '<th scope="col">الوقت</th>' +
+            `<th scope="col">${t('الوقت')}</th>` +
             data.days
                 .map((day) => `<th scope="col">${escapeHtml(day.name)}<span class="th-date">${formatShortDate(day.date)}</span></th>`)
                 .join('');
@@ -184,12 +189,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function cancelBooking(button) {
-        const owner = button.dataset.owner;
         const confirmed = await confirmDialog({
-            title: 'إلغاء الحجز؟',
-            message: `${owner ? `سيتم إلغاء حجز ${owner}` : 'سيتم إلغاء حجزك'} (${button.dataset.when}). لا يمكن التراجع عن هذا الإجراء.`,
-            confirmText: 'نعم، ألغِ الحجز',
-            cancelText: 'تراجع',
+            title: t('إلغاء الحجز؟'),
+            message: t('سيتم إلغاء حجزك ({when}). لا يمكن التراجع عن هذا الإجراء.', { when: button.dataset.when }),
+            confirmText: t('نعم، ألغِ الحجز'),
+            cancelText: t('تراجع'),
             destructive: true,
         });
         if (!confirmed) return;
@@ -197,10 +201,10 @@ document.addEventListener('DOMContentLoaded', () => {
         button.disabled = true;
         try {
             await apiFetch(`/api/bookings/${button.dataset.bookingId}`, { method: 'DELETE' });
-            showNote('تم إلغاء الحجز بنجاح', 'success');
+            showNote(t('تم إلغاء الحجز بنجاح'), 'success');
         } catch (error) {
             // 404 = already cancelled (e.g. in another tab): just refresh the grid.
-            showNote(error.status === 404 ? 'هذا الحجز أُلغي مسبقًا' : error.message, error.status === 404 ? 'info' : 'error');
+            showNote(error.status === 404 ? t('هذا الحجز أُلغي مسبقًا') : error.message, error.status === 404 ? 'info' : 'error');
         }
         renderWeek();
     }

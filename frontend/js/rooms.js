@@ -23,9 +23,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         container.innerHTML = `
             <div class="empty-state">
                 <i class="fa-solid fa-triangle-exclamation"></i>
-                <h2>خطأ في الاتصال بالخادم</h2>
+                <h2>${t('خطأ في الاتصال بالخادم')}</h2>
                 <p>${escapeHtml(error.message)}</p>
-                <button type="button" class="btn btn-primary" id="reload">إعادة المحاولة</button>
+                <button type="button" class="btn btn-primary" id="reload">${t('إعادة المحاولة')}</button>
             </div>`;
         document.getElementById('reload').addEventListener('click', () => window.location.reload());
         return;
@@ -33,12 +33,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const hallItem = (hall) => `
         <li class="hall-item" data-hall="${escapeHtml(hall.id)}" data-corridor="${escapeHtml(hall.corridor)}" data-capacity="${Number(hall.capacity)}">
-            <span class="hall-item__name">قاعة ${escapeHtml(hall.id)}</span>
-            <span class="hall-item__capacity" title="السعة الاستيعابية">
-                <i class="fa-solid fa-users" aria-hidden="true"></i> ${escapeHtml(hall.capacity)}<span class="visually-hidden"> طالب</span>
+            <span class="hall-item__name">${t('قاعة {id}', { id: escapeHtml(hall.id) })}</span>
+            <span class="hall-item__capacity" title="${t('السعة الاستيعابية')}">
+                <i class="fa-solid fa-users" aria-hidden="true"></i> ${escapeHtml(hall.capacity)}<span class="visually-hidden"> ${t('طالب')}</span>
             </span>
             <a href="room-details.html?id=${encodeURIComponent(hall.id)}" class="hall-item__btn"
-                aria-label="تفاصيل وحجز القاعة ${escapeHtml(hall.id)}">تفاصيل / حجز</a>
+                aria-label="${t('تفاصيل وحجز القاعة {id}', { id: escapeHtml(hall.id) })}">${t('تفاصيل / حجز')}</a>
         </li>`;
 
     // Group halls by corridor (the API already returns them sorted).
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (recent.length) {
             const section = document.getElementById('recent-halls');
             section.querySelector('ul').innerHTML = recent
-                .map((id) => `<li><a class="chip" href="room-details.html?id=${encodeURIComponent(id)}">قاعة ${escapeHtml(id)}</a></li>`)
+                .map((id) => `<li><a class="chip" href="room-details.html?id=${encodeURIComponent(id)}">${t('قاعة {id}', { id: escapeHtml(id) })}</a></li>`)
                 .join('');
             section.hidden = false;
         }
@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         tabsNav.hidden = filtering;
         tabContents.forEach((content) => content.classList.toggle('is-forced', filtering));
         emptyState.hidden = !filtering || visible > 0;
-        status.textContent = filtering ? `${visible} قاعة مطابقة` : '';
+        status.textContent = filtering ? t('{n} قاعة مطابقة', { n: visible }) : '';
 
         // Keep the search in the URL so back/forward and sharing restore it.
         const url = new URL(window.location.href);

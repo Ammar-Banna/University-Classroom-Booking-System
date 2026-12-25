@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelector('.forgot-password').addEventListener('click', (event) => {
         event.preventDefault();
-        showNote('لإعادة تعيين كلمة المرور، الرجاء التواصل مع مدير النظام.');
+        showNote(t('لإعادة تعيين كلمة المرور، الرجاء التواصل مع إدارة النظام.'));
     });
 
     form.addEventListener('submit', async (event) => {
@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             Session.save(token, user);
-            setFlash(`أهلاً بك، ${user.name}!`);
+            setFlash(t('أهلاً بك، {name}!', { name: user.name }));
 
             // Go back to the page the user originally wanted, if any.
             const redirectUrl = sessionStorage.getItem('redirectUrl');

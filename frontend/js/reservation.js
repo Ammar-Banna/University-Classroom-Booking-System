@@ -5,8 +5,8 @@
  * Booking rules (closing hour, max duration, quota) come from /api/config so
  * they are never duplicated in the frontend.
  */
-const DURATION_LABELS = { 1: 'ساعة واحدة', 2: 'ساعتان' };
-const durationLabel = (n) => DURATION_LABELS[n] || `${n} ساعات`;
+const DURATION_LABELS = { 1: t('ساعة واحدة'), 2: t('ساعتان') };
+const durationLabel = (n) => DURATION_LABELS[n] || t('{n} ساعات', { n });
 
 document.addEventListener('DOMContentLoaded', async () => {
     const user = Session.user;
@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const submitButton = form.querySelector('button[type="submit"]');
 
     if (!hallId || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || Number.isNaN(startHour)) {
-        setFlash('رابط الحجز غير صالح، الرجاء اختيار الوقت من جدول القاعة.');
+        setFlash(t('رابط الحجز غير صالح، الرجاء اختيار الوقت من جدول القاعة.'));
         window.location.replace('rooms.html');
         return;
     }
@@ -45,9 +45,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rules = rulesResult.status === 'fulfilled' ? rulesResult.value : { last_hour: 19, max_duration_hours: 4, max_purpose_length: 300 };
     const quota = meResult.status === 'fulfilled' ? meResult.value.booking_quota : null;
 
+    // --- Keep what was typed when the user switches language (the page reloads).
+    const draft = JSON.parse(sessionStorage.getItem('bookingDraft') || 'null');
+    sessionStorage.removeItem('bookingDraft');
+    document.addEventListener('beforelanguagechange', () => {
+        sessionStorage.setItem('bookingDraft', JSON.stringify({ purpose: purposeInput.value, duration: durationSelect.value }));
+    });
+
     // --- Duration: only offer what ends before closing time and fits the quota.
     let maxDuration = Math.max(1, Math.min(rules.max_duration_hours, rules.last_hour - startHour));
-    if (quota && quota.limit !== null) {
+    if (quota) {
         maxDuration = Math.max(1, Math.min(maxDuration, quota.remaining));
     }
     durationSelect.innerHTML = Array.from({ length: maxDuration }, (_, i) => i + 1)
@@ -57,29 +64,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     const updateTime = () => {
         timeElem.textContent = formatTimeRange(startHour, Number(durationSelect.value));
     };
+    if (draft && Number(draft.duration) <= maxDuration) durationSelect.value = draft.duration;
     durationSelect.addEventListener('change', updateTime);
     updateTime();
 
     // --- Quota notice
-    if (quota && quota.limit !== null) {
+    if (quota) {
         quotaInfo.hidden = false;
         if (quota.remaining <= 0) {
             quotaInfo.classList.add('quota-info--empty');
-            quotaInfo.textContent = `استنفدت الحد الأقصى (${quota.limit} ساعة من الحجوزات القادمة). ألغِ حجزًا قائمًا لتتمكن من الحجز.`;
+            quotaInfo.textContent = t(
+                'استنفدت الحد الأقصى ({limit} ساعة من الحجوزات القادمة). ألغِ حجزًا قائمًا لتتمكن من الحجز.',
+                quota
+            );
             submitButton.disabled = true;
         } else {
-            quotaInfo.textContent = `رصيدك المتاح: ${quota.remaining} من ${quota.limit} ساعة للحجوزات القادمة.`;
+            quotaInfo.textContent = t('رصيدك المتاح: {remaining} من {limit} ساعة للحجوزات القادمة.', quota);
         }
     }
 
     // --- Purpose: live counter + inline validation
     const maxLength = rules.max_purpose_length;
     purposeInput.maxLength = maxLength;
+    if (draft) purposeInput.value = draft.purpose;
     const validatePurpose = ({ show }) => {
         const length = purposeInput.value.trim().length;
         purposeCounter.textContent = `${purposeInput.value.length} / ${maxLength}`;
         purposeCounter.classList.toggle('char-counter--near', purposeInput.value.length > maxLength * 0.9);
-        const message = length === 0 ? 'الرجاء كتابة الغرض من الحجز.' : '';
+        const message = length === 0 ? t('الرجاء كتابة الغرض من الحجز.') : '';
         if (show || !message) {
             purposeError.textContent = message;
             purposeInput.setAttribute('aria-invalid', String(Boolean(message)));
@@ -110,7 +122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     purpose: purposeInput.value.trim(),
                 },
             });
-            setFlash(`تم تأكيد حجزك لقاعة ${hallId} بنجاح!`);
+            setFlash(t('تم تأكيد حجزك لقاعة {id} بنجاح!', { id: hallId }));
             window.location.href = detailsUrl;
         } catch (error) {
             if (error.status !== 401) showNote(error.message, 'error');

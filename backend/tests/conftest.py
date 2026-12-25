@@ -38,5 +38,5 @@ def teacher_headers(client):
 
 
 @pytest.fixture
-def admin_headers(client):
-    return _login(client, "admin@demo.local", "admin123")
+def other_headers(client):
+    return _login(client, "teacher2@demo.local", "teacher123")

@@ -63,7 +63,7 @@ def test_passwords_are_hashed(app):
     db = connect(app.config["DATABASE_PATH"])
     hashes = [row["password_hash"] for row in db.execute("SELECT password_hash FROM users")]
     db.close()
-    assert all(h not in {"teacher123", "admin123"} for h in hashes)
+    assert all(h not in {"teacher123"} for h in hashes)
 
 
 def test_me_requires_valid_token(client, teacher_headers):
@@ -131,11 +131,11 @@ def test_evening_booking_does_not_spill_into_morning(client, teacher_headers):
     assert all(slot(data, TUESDAY, h)["status"] == "available" for h in (8, 9, 10))
 
 
-def test_double_booking_is_rejected_atomically(client, teacher_headers, admin_headers):
+def test_double_booking_is_rejected_atomically(client, teacher_headers, other_headers):
     assert book(client, teacher_headers, start_hour=10, duration=1).status_code == 201
-    response = book(client, admin_headers, start_hour=9, duration=3)  # 9, 10 (taken), 11
+    response = book(client, other_headers, start_hour=9, duration=3)  # 9, 10 (taken), 11
     assert response.status_code == 409
-    data = schedule(client, admin_headers)
+    data = schedule(client, other_headers)
     assert slot(data, TUESDAY, 9)["status"] == "available"   # nothing partially saved
     assert slot(data, TUESDAY, 11)["status"] == "available"
 
@@ -194,12 +194,6 @@ def test_other_user_cannot_cancel_or_see_purpose(app, client, teacher_headers):
     assert client.delete(f"/api/bookings/{booking_id}", headers=other).status_code == 403
 
 
-def test_admin_can_cancel_any_booking(client, teacher_headers, admin_headers):
-    booking_id = book(client, teacher_headers).get_json()["booking_ids"][0]
-    assert slot(schedule(client, admin_headers), TUESDAY, 9)["booking"]["can_cancel"] is True
-    assert client.delete(f"/api/bookings/{booking_id}", headers=admin_headers).status_code == 200
-
-
 def test_cancel_unknown_booking(client, teacher_headers):
     assert client.delete("/api/bookings/12345", headers=teacher_headers).status_code == 404
 
@@ -218,7 +212,7 @@ def test_weekend_shows_upcoming_week(tmp_path):
         }
     )
     client = app.test_client()
-    token = client.post("/api/auth/login", json={"email": "admin@demo.local", "password": "admin123"}).get_json()["token"]
+    token = client.post("/api/auth/login", json={"email": "teacher2@demo.local", "password": "teacher123"}).get_json()["token"]
     data = client.get("/api/halls/1204/schedule", headers={"Authorization": f"Bearer {token}"}).get_json()
     assert data["week_start"] == "2026-03-08"
     statuses = {s["status"] for d in data["days"] for s in d["slots"]}

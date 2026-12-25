@@ -19,6 +19,7 @@ CREATE TABLE users (
     email          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     password_hash  TEXT    NOT NULL,
     university_id  TEXT    NOT NULL UNIQUE,
+    -- Kept for old databases: the app treats every account as a teacher.
     role           TEXT    NOT NULL CHECK (role IN ('teacher', 'admin')),
     -- Bumped on logout: every token issued before becomes invalid.
     token_version  INTEGER NOT NULL DEFAULT 0

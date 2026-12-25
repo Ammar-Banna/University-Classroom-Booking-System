@@ -18,29 +18,28 @@ function showNote(message, type = 'info') {
     }, 3500);
 }
 
-/** Render the login button or the "hello, user + logout" block in the header. */
+/** Render the language switch and the sign-in link or "name + sign out" in the header. */
 function renderHeaderAction() {
     const headerAction = document.querySelector('.header-action');
     if (!headerAction) return;
 
+    // The switch is labelled in the language it leads to.
+    const other = LANG === 'ar' ? { code: 'en', label: 'English' } : { code: 'ar', label: 'العربية' };
+    const languageSwitch = `<button id="lang-btn" class="header-button" type="button" lang="${other.code}">${other.label}</button>`;
+
     const user = Session.user;
     if (!user) {
-        headerAction.innerHTML = `
-            <a href="login.html" class="header-icon" title="تسجيل الدخول" aria-label="تسجيل الدخول">
-                <i class="fa-solid fa-right-to-bracket"></i>
-            </a>`;
-        return;
+        headerAction.innerHTML = `${languageSwitch}
+            <a href="login.html" class="header-button header-button--primary">${t('تسجيل الدخول')}</a>`;
+    } else {
+        headerAction.innerHTML = `${languageSwitch}
+            <span class="header-user" title="${escapeHtml(user.name)}">${escapeHtml(user.name)}</span>
+            <button id="logout-btn" class="header-button" type="button">${t('تسجيل الخروج')}</button>`;
     }
 
-    headerAction.innerHTML = `
-        <div class="user-menu">
-            <span class="user-menu__name">أهلاً، ${escapeHtml(user.name)}</span>
-            <button id="logout-btn" class="header-icon" type="button" title="تسجيل الخروج" aria-label="تسجيل الخروج">
-                <i class="fa-solid fa-right-from-bracket"></i>
-            </button>
-        </div>`;
+    document.getElementById('lang-btn').addEventListener('click', () => setLanguage(other.code));
 
-    document.getElementById('logout-btn').addEventListener('click', async (event) => {
+    document.getElementById('logout-btn')?.addEventListener('click', async (event) => {
         event.currentTarget.disabled = true;
         // Revoke the token on the server too (best effort: log out locally
         // even if the server cannot be reached).
@@ -50,7 +49,7 @@ function renderHeaderAction() {
             /* ignore */
         }
         Session.clear();
-        setFlash('تم تسجيل الخروج بنجاح');
+        setFlash(t('تم تسجيل الخروج بنجاح'));
         window.location.href = 'login.html';
     });
 }
@@ -88,8 +87,9 @@ function initTabs() {
         button.addEventListener('click', () => activate(button));
         button.addEventListener('keydown', (event) => {
             const index = buttons.indexOf(button);
-            // RTL: the "next" tab is to the left.
-            const step = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
+            // In Arabic (RTL) the "next" tab is to the left.
+            const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+            const step = { ArrowLeft: -1, ArrowRight: -1, [forward]: 1 }[event.key];
             if (step) {
                 event.preventDefault();
                 activate(buttons[(index + step + buttons.length) % buttons.length], { focus: true });
@@ -105,7 +105,7 @@ function initTabs() {
  * Accessible confirmation dialog (replaces window.confirm).
  * Resolves to true when the user confirms, false otherwise (Esc, backdrop, cancel).
  */
-function confirmDialog({ title, message, confirmText = 'تأكيد', cancelText = 'تراجع', destructive = false }) {
+function confirmDialog({ title, message, confirmText = t('تأكيد'), cancelText = t('تراجع'), destructive = false }) {
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className = 'dialog';
@@ -147,7 +147,7 @@ function initOfflineBanner() {
     banner.className = 'offline-banner';
     banner.setAttribute('role', 'status');
     banner.hidden = navigator.onLine;
-    banner.textContent = 'أنت غير متصل بالإنترنت حاليًا — قد لا تكون البيانات المعروضة محدّثة.';
+    banner.textContent = t('أنت غير متصل بالإنترنت حاليًا — قد لا تكون البيانات المعروضة محدّثة.');
     document.body.prepend(banner);
 
     window.addEventListener('offline', () => {
@@ -155,7 +155,7 @@ function initOfflineBanner() {
     });
     window.addEventListener('online', () => {
         banner.hidden = true;
-        showNote('عاد الاتصال بالإنترنت', 'success');
+        showNote(t('عاد الاتصال بالإنترنت'), 'success');
     });
 }
 

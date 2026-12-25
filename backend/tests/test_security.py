@@ -191,7 +191,7 @@ def test_write_flood_is_rate_limited(tmp_path):
     assert codes == [201, 201, 201, 429]
 
 
-def test_quota_stops_one_account_from_hoarding_halls(client, teacher_headers, admin_headers):
+def test_quota_stops_one_account_from_hoarding_halls(client, teacher_headers, other_headers):
     for i in range(5):  # 5 × 4h = 20h = the default quota
         response = client.post("/api/bookings", headers=teacher_headers, json={
             "hall_id": f"120{2 * (i % 4) + 2}" if i < 4 else "1210",
@@ -203,10 +203,10 @@ def test_quota_stops_one_account_from_hoarding_halls(client, teacher_headers, ad
 
     quota = client.get("/api/auth/me", headers=teacher_headers).get_json()["booking_quota"]
     assert quota == {"used": 20, "limit": 20, "remaining": 0}
-    # Admins are not limited.
-    assert client.post("/api/bookings", headers=admin_headers, json={
+    # The quota is per account: a colleague can still book.
+    assert client.post("/api/bookings", headers=other_headers, json={
         "hall_id": "1211", "date": TUESDAY, "start_hour": 8, "duration": 4, "purpose": "x"}).status_code == 201
-    assert client.get("/api/auth/me", headers=admin_headers).get_json()["booking_quota"]["limit"] is None
+    assert client.get("/api/auth/me", headers=other_headers).get_json()["booking_quota"]["remaining"] == 16
 
 
 def test_quota_cannot_be_bypassed_with_parallel_requests(tmp_path):
@@ -263,23 +263,55 @@ def test_double_cancel_is_idempotent(client, teacher_headers):
     assert client.delete(f"/api/bookings/{booking_id}", headers=teacher_headers).status_code == 404
 
 
+def _make_admin(app, email):
+    """Simulate an administrator left over in a database from an older version."""
+    db = connect(app.config["DATABASE_PATH"])
+    db.execute("UPDATE users SET role = 'admin' WHERE email = ?", (email,))
+    db.commit()
+    db.close()
+
+
+def test_retired_admin_account_cannot_sign_in(app, client):
+    add_teacher(app, "admin@demo.local")
+    _make_admin(app, "admin@demo.local")
+    for email in ("admin@demo.local", "ADMIN@demo.local"):
+        response = client.post("/api/auth/login", json={"email": email, "password": "pw"})
+        assert response.status_code == 401
+    # A token issued before the upgrade stops working too.
+    with app.app_context():
+        from classroom_booking.auth import issue_token
+        from classroom_booking.database import get_db
+
+        token = issue_token(get_db().execute("SELECT * FROM users WHERE email = 'admin@demo.local'").fetchone())
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_legacy_admin_is_an_ordinary_teacher(app, client):
+    add_teacher(app, "boss@demo.local")
+    _make_admin(app, "boss@demo.local")
+    me = client.get("/api/auth/me", headers=auth(client, "boss@demo.local", "pw")).get_json()
+    assert me["user"]["role"] == "teacher" and me["booking_quota"]["limit"] == 20
+
+
 # ---------------------------------------------------------------------------
 # Authorization matrix (the API-level equivalent of row-level security)
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "actor, can_cancel_teachers_booking, sees_purpose",
-    [("anonymous", None, None), ("teacher", True, True), ("other", False, False), ("admin", True, True)],
+    [("anonymous", None, None), ("teacher", True, True), ("other", False, False), ("legacy_admin", False, False)],
 )
 def test_role_matrix(app, client, actor, can_cancel_teachers_booking, sees_purpose):
     teacher = auth(client)
     booking_id = client.post("/api/bookings", headers=teacher, json={
         "hall_id": "1204", "date": TUESDAY, "start_hour": 9, "duration": 1, "purpose": "سري"}).get_json()["booking_ids"][0]
     add_teacher(app, "other@demo.local")
+    add_teacher(app, "boss@demo.local")
+    _make_admin(app, "boss@demo.local")
     headers = {
         "anonymous": {},
         "teacher": teacher,
         "other": auth(client, "other@demo.local", "pw"),
-        "admin": auth(client, "admin@demo.local", "admin123"),
+        "legacy_admin": auth(client, "boss@demo.local", "pw"),
     }[actor]
 
     schedule = client.get("/api/halls/1204/schedule", headers=headers)

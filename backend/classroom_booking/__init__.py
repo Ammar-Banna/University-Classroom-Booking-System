@@ -11,7 +11,7 @@ from .api import bp as api_bp
 from .config import Config
 from .errors import register_error_handlers
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Browser cache lifetime per file type (seconds). HTML is always revalidated
 # so a new deploy shows up immediately; assets are revalidated via ETag.

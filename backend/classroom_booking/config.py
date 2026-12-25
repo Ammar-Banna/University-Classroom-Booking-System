@@ -46,6 +46,10 @@ class Config:
     # spoof their IP address to dodge rate limits.
     TRUSTED_PROXY_COUNT = _env_int("TRUSTED_PROXY_COUNT", 0)
 
+    # Accounts refused at sign-in. Earlier versions seeded this administrator with
+    # a published password, so databases created back then still contain it.
+    DISABLED_ACCOUNTS = frozenset({"admin@demo.local"})
+
     # --- Rate limits (fixed windows, shared by all workers via SQLite) -------
     RATE_LIMIT_ENABLED = _env_bool("RATE_LIMIT_ENABLED", True)
     LOGIN_WINDOW_SECONDS = _env_int("LOGIN_WINDOW_SECONDS", 15 * 60)
@@ -79,7 +83,7 @@ class Config:
     LAST_HOUR = 19          # last bookable slot ends at 19:00
     MAX_DURATION_HOURS = 4  # a single reservation may span up to 4 consecutive hours
     MAX_WEEKS_AHEAD = 3     # current week + 3 upcoming weeks
-    # Upcoming hours one teacher may hold at once (admins are unlimited).
+    # Upcoming hours one teacher may hold at once.
     # Stops a single account from reserving every hall.
     MAX_FUTURE_HOURS_PER_USER = _env_int("MAX_FUTURE_HOURS_PER_USER", 20)
 

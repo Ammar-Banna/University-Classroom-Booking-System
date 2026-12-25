@@ -4,6 +4,8 @@ from __future__ import annotations
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
+from .i18n import translate as _
+
 
 class ApiError(Exception):
     def __init__(self, message: str, status: int = 400, headers: dict | None = None):
@@ -20,7 +22,7 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_too_large(err: RequestEntityTooLarge):
-        return jsonify({"error": "حجم الطلب أكبر من المسموح"}), 413
+        return jsonify({"error": _("حجم الطلب أكبر من المسموح")}), 413
 
     @app.errorhandler(HTTPException)
     def handle_http_error(err: HTTPException):
@@ -35,4 +37,4 @@ def register_error_handlers(app: Flask) -> None:
             return handle_http_error(err)
         # The traceback goes to the server log; the client never sees internals.
         app.logger.exception("unhandled_error")
-        return jsonify({"error": "حدث خطأ غير متوقع في الخادم"}), 500
+        return jsonify({"error": _("حدث خطأ غير متوقع في الخادم")}), 500
