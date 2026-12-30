@@ -79,6 +79,37 @@ def test_distributed_guessing_is_capped_per_account(tmp_path):
     assert login(client, password="wrong", ip="198.51.100.200").status_code == 429
 
 
+def test_parallel_guesses_do_not_slip_past_the_limit(tmp_path):
+    """Regression: 33 of 40 simultaneous guesses used to be checked instead of 5."""
+    app = make_app(tmp_path)
+    statuses = []
+    barrier = threading.Barrier(20)
+
+    def guess():
+        client = app.test_client()
+        barrier.wait()
+        statuses.append(login(client, password="wrong").status_code)
+
+    threads = [threading.Thread(target=guess) for _ in range(20)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert statuses.count(401) == 5 and statuses.count(429) == 15
+
+
+def test_one_locked_out_address_cannot_lock_the_account_for_everyone(tmp_path):
+    client = make_app(tmp_path, LOGIN_FAILURES_PER_ACCOUNT=8).test_client()
+    for _ in range(30):
+        login(client, password="wrong", ip="203.0.113.66")
+    assert login(client, ip="10.0.0.1").status_code == 200
+
+
+def test_successful_logins_do_not_use_up_the_account_limit(tmp_path):
+    client = make_app(tmp_path, LOGIN_FAILURES_PER_ACCOUNT=3).test_client()
+    assert [login(client, ip=f"10.0.1.{i}").status_code for i in range(6)] == [200] * 6
+
+
 def test_successful_login_resets_failures(client):
     for _ in range(4):
         login(client, password="wrong")

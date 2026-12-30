@@ -31,6 +31,11 @@ def _env_list(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _on_pythonanywhere() -> bool:
+    """PythonAnywhere keeps each site's WSGI file at /var/www/<site>_pythonanywhere_com_wsgi.py."""
+    return any(Path("/var/www").glob("*_pythonanywhere_com_wsgi.py"))
+
+
 class Config:
     # --- Security -----------------------------------------------------------
     # Signs the authentication tokens. When unset, a random key is generated
@@ -44,7 +49,8 @@ class Config:
     # Number of reverse proxies in front of the app whose X-Forwarded-* headers
     # are trusted (1 behind Caddy/nginx). 0 = trust none, so clients cannot
     # spoof their IP address to dodge rate limits.
-    TRUSTED_PROXY_COUNT = _env_int("TRUSTED_PROXY_COUNT", 0)
+    # PythonAnywhere always puts its load balancer in front, hence its default of 1.
+    TRUSTED_PROXY_COUNT = _env_int("TRUSTED_PROXY_COUNT", 1 if _on_pythonanywhere() else 0)
 
     # Accounts refused at sign-in. Earlier versions seeded this administrator with
     # a published password, so databases created back then still contain it.
@@ -68,7 +74,9 @@ class Config:
     )
     # How long a request waits for SQLite's write lock before failing (ms).
     DB_BUSY_TIMEOUT_MS = _env_int("DB_BUSY_TIMEOUT_MS", 15_000)
-    # Insert a few sample bookings when the database is created for the first time.
+    # What a newly created database contains besides the halls. The demo accounts
+    # have published passwords: turn them off for real use.
+    SEED_DEMO_USERS = _env_bool("SEED_DEMO_USERS", True)
     SEED_DEMO_BOOKINGS = _env_bool("SEED_DEMO_BOOKINGS", True)
 
     # --- Frontend / CORS ----------------------------------------------------
@@ -83,9 +91,15 @@ class Config:
     LAST_HOUR = 19          # last bookable slot ends at 19:00
     MAX_DURATION_HOURS = 4  # a single reservation may span up to 4 consecutive hours
     MAX_WEEKS_AHEAD = 3     # current week + 3 upcoming weeks
+    MAX_PURPOSE_LENGTH = 300
     # Upcoming hours one teacher may hold at once.
     # Stops a single account from reserving every hall.
     MAX_FUTURE_HOURS_PER_USER = _env_int("MAX_FUTURE_HOURS_PER_USER", 20)
+
+    # --- Clock --------------------------------------------------------------
+    # Hours between UTC and the university. Servers often run on UTC, so the
+    # machine's own time zone is never used. Saudi Arabia has no daylight saving.
+    UTC_OFFSET_HOURS = _env_int("UTC_OFFSET_HOURS", 3)
 
     # --- Observability ------------------------------------------------------
     # Requests slower than this are logged as warnings.

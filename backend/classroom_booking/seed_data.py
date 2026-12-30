@@ -1,7 +1,8 @@
 """Initial data loaded into a fresh database.
 
 The halls mirror the rooms drawn on the floor maps in ``frontend/map.html``.
-The two accounts are **demo accounts** for local testing only.
+The two accounts are **demo accounts** with published passwords: turn them off
+with ``SEED_DEMO_USERS=0`` (or ``init-db --no-demo``) for real use.
 """
 from __future__ import annotations
 
@@ -38,14 +39,12 @@ DEMO_USERS: list[dict] = [
         "email": "teacher@demo.local",
         "password": "teacher123",
         "university_id": "1000000001",
-        "role": "teacher",
     },
     {
         "name": "د. سارة الحربي",
         "email": "teacher2@demo.local",
         "password": "teacher123",
         "university_id": "1000000002",
-        "role": "teacher",
     },
 ]
 

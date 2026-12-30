@@ -1,18 +1,14 @@
 """Operational behaviour: migrations, backups/restore, retention, caching, concurrency setup."""
 import sqlite3
 import threading
+from contextlib import closing
 
+import pytest
 from werkzeug.security import generate_password_hash
 
-from classroom_booking import create_app
-from classroom_booking.database import (
-    SCHEMA_VERSION,
-    backup_db,
-    connect,
-    create_db_if_missing,
-    purge_old_data,
-    restore_db,
-)
+from classroom_booking import create_app, restore
+from classroom_booking.database import SCHEMA_VERSION, connect, create_db_if_missing
+from classroom_booking.maintenance import backup_db, purge_old_data, restore_db
 
 from .conftest import FROZEN_NOW
 
@@ -34,6 +30,11 @@ CREATE INDEX idx_bookings_user ON bookings (user_id);
 CREATE TABLE logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
     action TEXT NOT NULL, timestamp TEXT NOT NULL DEFAULT (datetime('now')));
 """
+
+
+def _count(path, table):
+    with closing(connect(str(path))) as db:
+        return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
 def _config(path, **extra):
@@ -78,7 +79,7 @@ def test_parallel_first_start_creates_one_consistent_database(tmp_path):
 
     def boot():
         barrier.wait()
-        results.append(create_db_if_missing(path, demo_bookings=False))
+        results.append(create_db_if_missing(path, demo_users=True, demo_bookings=False))
 
     threads = [threading.Thread(target=boot) for _ in range(6)]
     for t in threads:
@@ -122,15 +123,22 @@ def test_backup_rotation_keeps_newest(tmp_path, app):
     assert len(names) == 3 and names[0] == "database-20260103-000000.db"
 
 
-def test_restore_refuses_a_corrupt_backup(tmp_path, app):
+@pytest.mark.parametrize("content", [b"not a database" * 100, b""], ids=["corrupt", "empty"])
+def test_restore_refuses_a_bad_backup_and_keeps_the_live_data(tmp_path, app, content):
+    live = app.config["DATABASE_PATH"]
     bad = tmp_path / "bad.db"
-    bad.write_bytes(b"not a database" * 100)
-    try:
-        restore_db(str(bad), app.config["DATABASE_PATH"])
-    except (RuntimeError, sqlite3.DatabaseError):
-        pass
-    else:
-        raise AssertionError("corrupt backup was restored")
+    bad.write_bytes(content)
+    with pytest.raises((RuntimeError, sqlite3.DatabaseError)):
+        restore_db(str(bad), live)
+    assert restore.main([str(bad), "--database", live, "--yes"]) == 1  # the command says no as well
+    assert _count(live, "halls") == 59
+
+
+def test_restore_refuses_the_live_database_as_its_own_backup(app):
+    live = app.config["DATABASE_PATH"]
+    with pytest.raises(RuntimeError, match="same file"):
+        restore_db(live, live)
+    assert _count(live, "halls") == 59
 
 
 def test_purge_old_data(app):
@@ -139,7 +147,7 @@ def test_purge_old_data(app):
                " VALUES ('g', '1204', 1, '2020-01-05', '09:00', '10:00', 'ancient')")
     db.commit()
     db.close()
-    assert purge_old_data(app.config["DATABASE_PATH"], days=365)["bookings"] == 1
+    assert purge_old_data(app.config["DATABASE_PATH"], days=365, current=FROZEN_NOW)["bookings"] == 1
 
 
 def test_halls_list_supports_conditional_requests(client):
@@ -170,8 +178,6 @@ def test_health_reports_database_failure(tmp_path):
 
 def test_restore_tool_works_when_live_database_is_corrupt(tmp_path, app):
     """The restore CLI must not need a working app/database to run."""
-    from classroom_booking import restore
-
     backup = backup_db(app.config["DATABASE_PATH"], str(tmp_path / "b"))
     live = tmp_path / "live.db"
     live.write_bytes(b"\x00garbage" * 1000)  # corrupt

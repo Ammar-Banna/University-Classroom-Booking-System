@@ -2,6 +2,11 @@
  * login.js — sign-in form (login.html).
  */
 document.addEventListener('DOMContentLoaded', () => {
+    if (Session.user) {
+        window.location.replace('rooms.html'); // already signed in
+        return;
+    }
+
     const form = document.querySelector('.login-form');
     const submitButton = form.querySelector('button[type="submit"]');
 

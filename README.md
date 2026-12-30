@@ -30,14 +30,14 @@
 | 📋 | **Room directory** | 59 rooms grouped by floor and corridor, with their capacity |
 | 📅 | **Weekly schedule** | Sunday → Thursday, 08:00–19:00. You can browse the current week and the next 3 |
 | ⚡ | **Instant booking** | Book 1–4 consecutive hours with a purpose. Conflicts are rejected atomically |
-| ↩️ | **Cancellation** | Teachers can cancel their own bookings, and nobody else's |
+| 🗂️ | **My bookings** | All upcoming bookings on one page. Cancel a whole booking in one step, or a single hour from the schedule |
 | 🌐 | **Arabic and English** | One button switches the whole interface, its direction (RTL/LTR) and the server's messages |
 | 🔍 | **Search & filters** | Find a room by number or corridor, filter by capacity, jump back to recently viewed rooms |
 | 🔐 | **Secure accounts** | Hashed passwords, signed expiring tokens revoked on logout, server-side permission checks |
 | 🛡️ | **Abuse protection** | Login lockout and rate limits, per-teacher booking quota, strict security headers (CSP) |
 | 🚦 | **Built for peak load** | Load-tested with 600 concurrent users (zero errors). When 200 users race for one slot, exactly one wins |
 | 🔒 | **Private by design** | No third-party requests: fonts, icons and images are self-hosted; no trackers |
-| ♿ | **Accessible** | WCAG AA contrast, keyboard-friendly tabs and dialogs, labelled slots. axe-core: 0 violations |
+| ♿ | **Accessible** | WCAG AA contrast, keyboard-friendly tabs and dialogs, labelled slots. axe-core: 0 violations, except the smallest rooms on the phone map (about 21 px; the room list has full-size links) |
 | 📱 | **Responsive** | Works on mobile, with a compact schedule, a pinned time column, large touch targets (36 px schedule slots, 44 px main controls) and an offline banner |
 
 ## 📸 Screenshots
@@ -47,6 +47,10 @@
 | <img src="docs/screenshots/home.png" width="420"> | <img src="docs/screenshots/map.png" width="420"> |
 | **Room directory** | **Booking form** |
 | <img src="docs/screenshots/rooms.png" width="420"> | <img src="docs/screenshots/reservation.png" width="420"> |
+
+| My bookings |
+|---|
+| <img src="docs/screenshots/my-bookings.png" width="860"> |
 
 <details>
 <summary>📱 Mobile view & login</summary>
@@ -85,13 +89,17 @@ Open **http://127.0.0.1:5000**. The SQLite database is created and filled with d
 | 👩‍🏫 Another teacher | `teacher2@demo.local` | `teacher123` |
 
 > [!WARNING]
-> These accounts are for local demos only. Replace the demo users before deploying anywhere, and set your own `SECRET_KEY`.
+> These accounts are for local demos only. For real use, start without them (`SEED_DEMO_USERS=0` or `init-db --no-demo`), create your own with `create-user`, and set your own `SECRET_KEY`.
 
 ### 🛠️ Useful commands
 
 ```bash
-flask --app app init-db             # reset the database (with demo bookings)
-flask --app app init-db --no-demo   # reset without sample bookings
+flask --app app create-user                       # add an account (asks for the details)
+flask --app app set-password EMAIL                # change a password and sign the account out
+flask --app app list-users                        # list the accounts
+flask --app app delete-user EMAIL                 # delete an account and its bookings
+flask --app app init-db                           # reset the database (with demo data)
+flask --app app init-db --no-demo                 # reset with rooms only: no accounts, no bookings
 flask --app app backup-db --dest ../backups       # consistent online backup
 flask --app app purge-old-data --days 365         # data-retention clean-up
 python -m classroom_booking.restore BACKUP_FILE   # restore (works even if the live DB is corrupt)
@@ -129,10 +137,12 @@ You configure everything with environment variables. See [`.env.example`](.env.e
 | `PORT` / `HOST` | `5000` / `127.0.0.1` | Where the server listens |
 | `FLASK_DEBUG` | `0` | Turns on auto-reload and the debugger |
 | `DATABASE_PATH` | `backend/instance/database.db` | Location of the SQLite file |
-| `SEED_DEMO_BOOKINGS` | `1` | Adds sample bookings when the database is created |
+| `SEED_DEMO_USERS` | `1` (Docker: `0`) | Adds the two demo accounts when the database is created |
+| `SEED_DEMO_BOOKINGS` | `1` (Docker: `0`) | Adds sample bookings when the database is created |
+| `UTC_OFFSET_HOURS` | `3` | Local time of the university, whatever the server's time zone |
 | `TOKEN_MAX_AGE` | `28800` | How long a session lasts, in seconds |
 | `MAX_FUTURE_HOURS_PER_USER` | `20` | Upcoming booked hours a teacher may hold |
-| `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies whose `X-Forwarded-For` is trusted (`1` behind Caddy) |
+| `TRUSTED_PROXY_COUNT` | `0` (Docker and PythonAnywhere: `1`) | Reverse proxies whose `X-Forwarded-For` is trusted |
 | `LOGIN_*`, `WRITE_LIMIT_*` | see `.env.example` | Brute-force lockout and rate limits |
 
 The booking rules (opening hours, maximum duration, how many weeks ahead you can book) are in [`backend/classroom_booking/config.py`](backend/classroom_booking/config.py), and the frontend reads them from `GET /api/config`.
@@ -159,7 +169,7 @@ Read **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data model, the bo
 
 ## 🧪 Testing
 
-The suite has **81 tests**. They cover authentication, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, asset stamps, translations, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
+The suite has **113 tests**. They cover authentication, account management, permissions, validation, double-booking and quota races (with real threads), brute-force lockout, token revocation, security headers, migrations, backup and restore, asset stamps, translations, and the week logic. CI runs them on Python 3.10, 3.12 and 3.13, and also builds and smoke-tests the Docker image.
 
 > [!IMPORTANT]
 > After editing any file in `frontend/css` or `frontend/js`, run `python tools/stamp_assets.py` from the project root. It updates the `?v=` stamps that make browsers fetch the new version. The tests fail if a stamp is out of date.
@@ -176,7 +186,6 @@ pytest -v
 
 ## 🗺️ Roadmap
 
-- [ ] A "My bookings" page
 - [ ] Email notifications for confirmations and cancellations
 - [ ] Recurring bookings (every week for a semester)
 - [ ] Single sign-on with the university portal
@@ -187,4 +196,4 @@ pytest -v
 
 ## 📄 License
 
-**© 2025 Ammar Banna. All rights reserved.** This is proprietary software. The source is visible for review and demonstration only, and it may not be used, copied, modified or distributed without the author's written permission. The university name and logos belong to their owners, and this project is not affiliated with the university. See [LICENSE](LICENSE).
+**© 2025 Ammar Banna. All rights reserved.** This is proprietary software. The source is visible for review and demonstration only, and it may not be used, copied, modified or distributed without the author's written permission. The university name belongs to its owner, and this project is not affiliated with the university. See [LICENSE](LICENSE).

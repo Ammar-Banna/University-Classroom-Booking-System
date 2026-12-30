@@ -40,6 +40,11 @@ def working_days(start: date) -> list[dict]:
     ]
 
 
+def day_name(day: date) -> str:
+    """Arabic name of a working day."""
+    return next(name for weekday, _, name in WORKING_DAYS if weekday == day.weekday())
+
+
 def is_working_day(day: date) -> bool:
     return day.weekday() in _WORKING_WEEKDAYS
 
@@ -64,9 +69,11 @@ def is_past_slot(slot_date: date, hour: int, now: datetime) -> bool:
 
 
 def parse_iso_date(value: object) -> date | None:
+    """``"2026-03-02"`` → a date; ``None`` for anything else, other ISO spellings included."""
     if not isinstance(value, str):
         return None
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except ValueError:
         return None
+    return parsed if parsed.isoformat() == value else None

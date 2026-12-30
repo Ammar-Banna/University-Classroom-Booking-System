@@ -12,7 +12,6 @@ Usage::
 
 The test suite runs the check, so a deploy cannot go out with stale stamps.
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -35,7 +34,8 @@ def stamped(html: str) -> str:
 
 def stale_pages() -> list[str]:
     """HTML files whose stamps do not match the current assets."""
-    return [p.name for p in sorted(FRONTEND.glob("*.html")) if stamped(p.read_text(encoding="utf-8")) != p.read_text(encoding="utf-8")]
+    pages = {page.name: page.read_text(encoding="utf-8") for page in sorted(FRONTEND.glob("*.html"))}
+    return [name for name, html in pages.items() if stamped(html) != html]
 
 
 def main(argv: list[str]) -> int:
