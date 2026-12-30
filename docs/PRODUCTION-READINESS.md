@@ -3,7 +3,7 @@
 What was checked, what was changed, what was **measured**, and what risk remains.
 Every number below comes from a run in this repository (`loadtest/`, `backend/tests/`) on a 4-vCPU container. They are not estimates.
 
-> **Verdict:** ready to serve a single university (hundreds of concurrent users, thousands of accounts) on **one server**. The weakest remaining points are the **single server** (no hot standby) and **login bursts** above ~10 logins per second. See [Remaining risks](#remaining-risks).
+> **Verdict:** ready to serve a single university (hundreds of concurrent users, thousands of accounts) on **one server**. The weakest remaining points are the **single server** (no hot standby) and **login bursts** above ~50 logins per second. See [Remaining risks](#remaining-risks).
 
 ---
 
@@ -43,7 +43,7 @@ Every number below comes from a run in this repository (`loadtest/`, `backend/te
 | Transferred | ≥ 2.6 MB (two PNGs alone: 2.29 MB, plus Font Awesome 260 KB) | **240 KB** (−91 %) |
 | Third-party origins | 5 (Google Fonts ×2, cdnjs, university portal, saudipedia) | **0** |
 | Floor maps | 398 KB PNG | 119 KB WebP |
-| axe-core violations (7 pages) | not measured · 4 failing colour pairs (as low as 1.95:1) | **0** · all status colours ≥ 4.5:1 |
+| axe-core violations (7 pages, desktop) | not measured · 4 failing colour pairs (as low as 1.95:1) | **0** · all status colours ≥ 4.5:1 |
 
 ### Recovery drills
 
@@ -113,9 +113,9 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 |---|---|
 | Privacy notice | ✅ `privacy.html`, a draft describing what the system really does. **Needs legal review** against Saudi PDPL before official use |
 | Data minimisation | ✅ No trackers, no third-party requests, no IPs in logs; booking purpose visible only to its owner |
-| Retention | ✅ `purge-old-data` (default 365 days); backups kept 14 days |
+| Retention | ✅ `purge-old-data` (default 365 days); the newest 14 backups are kept. Automatic with Docker; elsewhere it must be scheduled |
 | Licensing | ✅ Proprietary licence; fonts OFL, icons CC BY 4.0 (attributed in `fonts/OFL.txt` and `css/icons.css`) |
-| Trademarks | ✅ University logos and the hot-linked campus photo were removed; a neutral logo is used. See `frontend/img/brand/README.md` to add official files **with permission** |
+| Trademarks | ✅ University logos and the hot-linked campus photo were removed. The site shows only the name, as text |
 | Search engines | ✅ `noindex` meta + header, `robots.txt` |
 
 ### UX, accessibility and visual design
@@ -128,7 +128,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 | Loading | ✅ Skeletons with the final layout (no jumps); one request per schedule view |
 | Errors | ✅ Inline validation with a character counter; specific messages for 401/404/409/413/429/5xx/timeout/offline; retry buttons; an offline banner |
 | Motion | ✅ ≤ 200 ms transitions, press feedback `scale(.97)`, `prefers-reduced-motion` turns off all animation |
-| Touch | ✅ 44 px main controls; 36 px schedule slots on phones (WCAG 2.2 AA minimum: 24 px) |
+| Touch | ✅ 44 px main controls; 36 px schedule slots on phones. The smallest rooms on the floor map are about 21 px on phones, under the 24 px of WCAG 2.2 AA: their size follows the plan, and the room list offers the same links at 44 px |
 | Real-data edge cases | ✅ Long names truncated with the full text in `title`; Arabic-Indic digits accepted in search; stale `?week=` links fall back to the current week; cancelling an already-cancelled booking is explained |
 | Palette | ✅ Brand colours kept; only failing pairs changed |
 
@@ -136,7 +136,7 @@ Legend: ✅ done · 🟡 partial or by design · ⏸️ deferred (decision neede
 
 | Item | Status |
 |---|---|
-| Tests | ✅ 81 tests (API, security, operations, asset stamps, translations), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
+| Tests | ✅ 113 tests (API, accounts, security, operations, asset stamps, translations), CI on Python 3.10/3.12/3.13 + Docker build and smoke test |
 | Schema changes | ✅ Versioned migrations (`PRAGMA user_version`), tested on a real v1.0 database |
 | Config | ✅ Every limit is an environment variable (`.env.example`); the frontend reads the rules from `/api/config` |
 | Regressions | ✅ Test that fails if any page loads a third-party resource |
@@ -168,7 +168,7 @@ Ordered by priority.
 | R1 | **Single server** | Host failure = downtime until restore (RTO 4 h) | Accept for a pilot. For campus-wide use, add Litestream (continuous replication) and a documented re-provisioning script, or move to PostgreSQL if more than one app host is ever needed |
 | R2 | **Backups on the same disk** | Disk loss loses backups too | Copy the `backups` volume off the server daily (another machine or object storage) |
 | R3 | **Login burst > ~50/s** | Logins wait several seconds at peak | Raise CPU, or lower the scrypt cost slightly, or (best) delegate login to university SSO |
-| R4 | **Demo accounts and old password in git history** | Anyone can read the old default password in history | Never deploy demo users (`init-db --no-demo`); rotate any password that was ever committed |
+| R4 | **Demo accounts and old password in git history** | Anyone can read the old default password in history | Never deploy demo users (`SEED_DEMO_USERS=0` or `init-db --no-demo`; Docker leaves them out). Change any password that was ever committed (`set-password`) |
 | R5 | **Privacy text not reviewed** | Legal exposure | Have the operator's legal team review `privacy.html` |
 | R6 | **No 2FA** | Phished passwords work | Prefer university SSO (inherits its MFA) |
 
@@ -181,6 +181,6 @@ Ordered by priority.
 | Deployment | Docker Compose on one VPS or university server |
 | RPO / RTO | 24 h / 4 h |
 | Monitoring | Self-hosted Uptime Kuma (optional profile) |
-| Logos | Neutral local logo until permission for official logos |
+| Logos | None: the name is shown as text |
 | Git history | Not rewritten; rotate passwords instead |
 | 2FA | Deferred (SSO preferred) |

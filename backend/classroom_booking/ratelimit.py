@@ -54,15 +54,11 @@ def hit(*parts: str, window: int) -> Window:
     return Window(count=count, retry_after=max(1, start + window - now))
 
 
-def peek(*parts: str, window: int) -> Window:
-    """Return the current window for ``parts`` without counting an event."""
-    now = int(time.time())
-    row = get_db().execute(
-        "SELECT count, window_start FROM rate_limits WHERE key = ?", (_key(*parts),)
-    ).fetchone()
-    if row is None or row["window_start"] + window <= now:
-        return Window(count=0, retry_after=0)
-    return Window(count=row["count"], retry_after=max(1, row["window_start"] + window - now))
+def undo_hit(*parts: str) -> None:
+    """Take back one event counted by ``hit``."""
+    db = get_db()
+    db.execute("UPDATE rate_limits SET count = count - 1 WHERE key = ? AND count > 0", (_key(*parts),))
+    db.commit()
 
 
 def reset(*parts: str) -> None:
@@ -71,8 +67,11 @@ def reset(*parts: str) -> None:
     db.commit()
 
 
+def minutes(seconds: int) -> int:
+    return max(1, round(seconds / 60))
+
+
 def too_many(retry_after: int, message: str | None = None) -> ApiError:
-    minutes = max(1, round(retry_after / 60))
-    err = ApiError(message or _("محاولات كثيرة جداً. الرجاء المحاولة بعد {minutes} دقيقة.", minutes=minutes), 429)
-    err.headers = {"Retry-After": str(retry_after)}
-    return err
+    """A 429 error that tells the client when to come back."""
+    message = message or _("محاولات كثيرة جداً. الرجاء المحاولة بعد {minutes} دقيقة.", minutes=minutes(retry_after))
+    return ApiError(message, 429, {"Retry-After": str(retry_after)})

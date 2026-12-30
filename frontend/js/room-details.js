@@ -6,18 +6,6 @@
  * One request per week: the schedule response also carries the hall details.
  */
 const FLOOR_NAMES = { G: t('الطابق الأرضي'), F1: t('الطابق الأول') };
-const RECENT_HALLS_KEY = 'classroomBooking.recentHalls';
-
-/** Remember the last halls the user opened (shown on rooms.html). */
-function rememberHall(hallId) {
-    try {
-        const recent = JSON.parse(localStorage.getItem(RECENT_HALLS_KEY) || '[]').filter((id) => id !== hallId);
-        recent.unshift(hallId);
-        localStorage.setItem(RECENT_HALLS_KEY, JSON.stringify(recent.slice(0, 5)));
-    } catch {
-        /* storage full or disabled: not important */
-    }
-}
 
 document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(window.location.search);
@@ -41,13 +29,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let requestSeq = 0;
 
     function showFatalError(title, message) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <i class="fa-solid fa-circle-exclamation"></i>
-                <h2>${escapeHtml(title)}</h2>
-                <p>${escapeHtml(message)}</p>
-                <a class="btn btn-primary" href="rooms.html">${t('العودة لقائمة القاعات')}</a>
-            </div>`;
+        container.innerHTML = emptyState({
+            icon: 'fa-solid fa-circle-exclamation',
+            title,
+            message,
+            action: `<a class="btn btn-primary" href="rooms.html">${t('العودة لقائمة القاعات')}</a>`,
+        });
     }
 
     if (!hallId) {
@@ -65,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
             floor: FLOOR_NAMES[hall.floor] || hall.floor,
             corridor: hall.corridor,
         });
-        rememberHall(hall.id);
+        RecentHalls.add(hall.id);
     }
 
     /** "This week" / "Next week" / "In 3 weeks", relative to today. */
@@ -128,47 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nextBtn.title = nextBtn.disabled ? t('يمكن الحجز حتى {n} أسابيع قادمة فقط', { n: maxOffset }) : t('الأسبوع القادم');
     }
 
-    async function renderWeek() {
-        const seq = ++requestSeq; // ignore responses of weeks the user already left
-        renderSkeleton();
-        table.setAttribute('aria-busy', 'true');
-        prevBtn.disabled = true;
-        nextBtn.disabled = true;
-
-        let data;
-        try {
-            data = await apiFetch(`/api/halls/${encodeURIComponent(hallId)}/schedule?week_offset=${weekOffset}`);
-        } catch (error) {
-            if (seq !== requestSeq) return;
-            table.removeAttribute('aria-busy');
-            if (error.status === 400 && weekOffset > 0) {
-                // Old link to a week that is no longer bookable: show this week.
-                weekOffset = 0;
-                renderWeek();
-                return;
-            }
-            if (error.status === 404) {
-                showFatalError(t('القاعة غير موجودة'), t('الرجاء التأكد من الرابط والمحاولة مرة أخرى.'));
-                return;
-            }
-            if (!hallShown && error.status !== 401) {
-                showFatalError(t('تعذّر تحميل بيانات القاعة'), error.message);
-                return;
-            }
-            body.innerHTML = `<tr><td colspan="6" class="schedule-message">${escapeHtml(error.message)}
-                <button type="button" class="btn btn-secondary btn-retry">${t('إعادة المحاولة')}</button></td></tr>`;
-            updateWeekButtons(weekOffset, Infinity);
-            return;
-        }
-        if (seq !== requestSeq) return;
-
-        showHall(data.hall);
-
-        // Keep the URL in sync so refreshing / sharing keeps the selected week.
-        const url = new URL(window.location.href);
-        url.searchParams.set('week', String(data.week_offset));
-        window.history.replaceState(null, '', url);
-
+    function renderGrid(data) {
         headRow.innerHTML =
             `<th scope="col">${t('الوقت')}</th>` +
             data.days
@@ -181,31 +128,57 @@ document.addEventListener('DOMContentLoaded', () => {
                 return `<tr><th scope="row" class="time-slot"><span class="time-from">${formatHour(hour)}</span><span class="time-sep">-</span><span class="time-to">${formatHour(hour + 1)}</span></th>${cells}</tr>`;
             })
             .join('');
-        table.removeAttribute('aria-busy');
 
         weekTitle.textContent = weekLabel(data.week_start, data.week_end);
         weekRange.textContent = `${formatShortDate(data.week_start)} – ${formatDate(data.week_end)}`;
         updateWeekButtons(data.week_offset, data.max_week_offset);
     }
 
-    async function cancelBooking(button) {
-        const confirmed = await confirmDialog({
-            title: t('إلغاء الحجز؟'),
-            message: t('سيتم إلغاء حجزك ({when}). لا يمكن التراجع عن هذا الإجراء.', { when: button.dataset.when }),
-            confirmText: t('نعم، ألغِ الحجز'),
-            cancelText: t('تراجع'),
-            destructive: true,
-        });
-        if (!confirmed) return;
-
-        button.disabled = true;
-        try {
-            await apiFetch(`/api/bookings/${button.dataset.bookingId}`, { method: 'DELETE' });
-            showNote(t('تم إلغاء الحجز بنجاح'), 'success');
-        } catch (error) {
-            // 404 = already cancelled (e.g. in another tab): just refresh the grid.
-            showNote(error.status === 404 ? t('هذا الحجز أُلغي مسبقًا') : error.message, error.status === 404 ? 'info' : 'error');
+    function showLoadError(error) {
+        if (error.status === 400 && weekOffset > 0) {
+            // Old link to a week that is no longer bookable: show this week.
+            weekOffset = 0;
+            renderWeek();
+        } else if (error.status === 404) {
+            showFatalError(t('القاعة غير موجودة'), t('الرجاء التأكد من الرابط والمحاولة مرة أخرى.'));
+        } else if (!hallShown && error.status !== 401) {
+            showFatalError(t('تعذّر تحميل بيانات القاعة'), error.message);
+        } else {
+            body.innerHTML = `<tr><td colspan="6" class="schedule-message">${escapeHtml(error.message)}
+                <button type="button" class="btn btn-secondary btn-retry">${t('إعادة المحاولة')}</button></td></tr>`;
+            updateWeekButtons(weekOffset, Infinity);
         }
+    }
+
+    async function renderWeek() {
+        const seq = ++requestSeq; // ignore responses of weeks the user already left
+        renderSkeleton();
+        table.setAttribute('aria-busy', 'true');
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+
+        let data, failure;
+        try {
+            data = await apiFetch(`/api/halls/${encodeURIComponent(hallId)}/schedule?week_offset=${weekOffset}`);
+        } catch (error) {
+            failure = error;
+        }
+        if (seq !== requestSeq) return;
+
+        table.removeAttribute('aria-busy');
+        if (failure) {
+            showLoadError(failure);
+            return;
+        }
+        showHall(data.hall);
+        updateUrl({ week: data.week_offset }); // refreshing or sharing keeps the selected week
+        renderGrid(data);
+    }
+
+    async function cancelBooking(button) {
+        if (!(await confirmCancellation(button.dataset.when))) return;
+        button.disabled = true;
+        await sendCancellation(`/api/bookings/${button.dataset.bookingId}`);
         renderWeek();
     }
 

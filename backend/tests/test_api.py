@@ -1,4 +1,5 @@
 """End-to-end tests of the REST API (frozen clock: Monday 2026-03-02 10:30)."""
+import pytest
 from werkzeug.security import generate_password_hash
 
 from classroom_booking.database import connect
@@ -165,6 +166,70 @@ def test_booking_current_in_progress_slot_is_allowed(client, teacher_headers):
     assert book(client, teacher_headers, date=MONDAY, start_hour=10).status_code == 201
 
 
+@pytest.mark.parametrize("raw", [
+    '{"start_hour": Infinity}', '{"start_hour": 1e400}', '{"start_hour": 9.9}', '{"start_hour": true}',
+    '{"purpose": "\\ud800"}', '{"hall_id": "\\ud800"}', '{"purpose": {"a": 1}}',
+    '{"purpose": "\\u200f\\u200b"}',                      # nothing visible
+    '{"date": "20260303"}', '{"date": "2026-W10-2"}',      # ISO, but not YYYY-MM-DD
+])
+def test_malformed_values_are_refused_not_crashed_on(client, teacher_headers, raw):
+    base = '{"hall_id": "1204", "date": "2026-03-03", "start_hour": 9, "duration": 1, "purpose": "x", '
+    response = client.post("/api/bookings", data=base + raw[1:], content_type="application/json", headers=teacher_headers)
+    assert response.status_code == 400, response.get_json()
+
+
+def test_control_characters_are_removed_from_the_purpose(client, teacher_headers):
+    assert book(client, teacher_headers, purpose="  a\x00b\nc ").status_code == 201
+    assert slot(schedule(client, teacher_headers), TUESDAY, 9)["booking"]["purpose"] == "ab\nc"
+
+
+def test_login_with_broken_unicode_is_a_bad_request(client):
+    response = client.post("/api/auth/login", data='{"email": "\\ud800", "password": "x"}', content_type="application/json")
+    assert response.status_code == 400
+
+
+def test_http_errors_are_translated(client):
+    for method, path in (("get", "/api/nope"), ("put", "/api/halls")):
+        arabic = getattr(client, method)(path).get_json()["error"]
+        english = getattr(client, method)(path, headers={"Accept-Language": "en"}).get_json()["error"]
+        assert not arabic.isascii() and english.isascii()
+
+
+# --- The user's own bookings --------------------------------------------------
+def my_bookings(client, headers):
+    return client.get("/api/bookings", headers=headers).get_json()["bookings"]
+
+
+def test_my_bookings_lists_only_mine_grouped_and_upcoming(client, teacher_headers, other_headers):
+    book(client, teacher_headers, date="2026-03-10", start_hour=11, duration=3)
+    book(client, teacher_headers, date=MONDAY, start_hour=10, hall_id="1206")
+    book(client, other_headers, start_hour=15)
+    mine = my_bookings(client, teacher_headers)
+    assert [(b["hall_id"], b["date"], b["hours"], b["week_offset"]) for b in mine] == [
+        ("1206", MONDAY, [10], 0),
+        ("1204", "2026-03-10", [11, 12, 13], 1),
+    ]
+    assert mine[0]["day_name"] == "الإثنين" and mine[0]["purpose"] == "محاضرة"
+    assert client.get("/api/bookings").status_code == 401
+
+
+def test_cancel_a_whole_booking(client, teacher_headers, other_headers):
+    book(client, teacher_headers, start_hour=9, duration=3)
+    url = f"/api/bookings/group/{my_bookings(client, teacher_headers)[0]['group_id']}"
+    assert client.delete(url, headers=other_headers).status_code == 404  # not theirs
+    assert client.delete(url, headers=teacher_headers).get_json()["cancelled_hours"] == 3
+    assert client.delete(url, headers=teacher_headers).status_code == 404
+    assert my_bookings(client, teacher_headers) == []
+
+
+def test_cancelling_a_running_booking_keeps_the_hours_that_passed(app, client, teacher_headers):
+    book(client, teacher_headers, date=MONDAY, start_hour=10, duration=3)
+    group_id = my_bookings(client, teacher_headers)[0]["group_id"]
+    app.config["FIXED_NOW"] = app.config["FIXED_NOW"].replace(hour=11)
+    assert client.delete(f"/api/bookings/group/{group_id}", headers=teacher_headers).get_json()["cancelled_hours"] == 2
+    assert slot(schedule(client, teacher_headers), MONDAY, 10)["booking"]["is_mine"] is True
+
+
 # --- Cancelling bookings ----------------------------------------------------
 def _other_teacher_headers(app, client):
     db = connect(app.config["DATABASE_PATH"])
@@ -196,6 +261,7 @@ def test_other_user_cannot_cancel_or_see_purpose(app, client, teacher_headers):
 
 def test_cancel_unknown_booking(client, teacher_headers):
     assert client.delete("/api/bookings/12345", headers=teacher_headers).status_code == 404
+    assert client.delete(f"/api/bookings/{10**30}", headers=teacher_headers).status_code == 404  # beyond SQLite's integers
 
 
 def test_weekend_shows_upcoming_week(tmp_path):

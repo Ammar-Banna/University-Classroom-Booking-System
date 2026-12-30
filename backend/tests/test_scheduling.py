@@ -1,6 +1,7 @@
-from datetime import date, datetime
+import time
+from datetime import date, datetime, timedelta, timezone
 
-from classroom_booking import scheduling
+from classroom_booking import scheduling, time_utils
 
 
 def test_week_start_is_sunday():
@@ -38,3 +39,16 @@ def test_parse_iso_date():
     assert scheduling.parse_iso_date("2026-03-02") == date(2026, 3, 2)
     assert scheduling.parse_iso_date("02/03/2026") is None
     assert scheduling.parse_iso_date(None) is None
+
+
+def test_now_is_saudi_time_whatever_the_server_time_zone(app, monkeypatch):
+    """Regression: on a UTC server, slots stayed bookable for 3 hours after they passed."""
+    app.config["FIXED_NOW"] = None
+    utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    for zone in ("UTC", "America/New_York", "Asia/Riyadh"):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+        with app.app_context():
+            assert abs(time_utils.now() - (utc + timedelta(hours=3))) < timedelta(seconds=30)
+    monkeypatch.undo()
+    time.tzset()

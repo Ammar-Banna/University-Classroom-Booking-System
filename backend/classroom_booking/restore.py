@@ -9,11 +9,12 @@ missing or corrupt (exactly when you need it). Stop the app first:
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from pathlib import Path
 
 from .config import Config
-from .database import restore_db
+from .maintenance import restore_db
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,7 +33,11 @@ def main(argv: list[str] | None = None) -> int:
             print("Aborted.")
             return 1
     Path(args.database).parent.mkdir(parents=True, exist_ok=True)
-    restore_db(args.backup, args.database)
+    try:
+        restore_db(args.backup, args.database)
+    except (RuntimeError, sqlite3.DatabaseError) as err:
+        print(f"Nothing was changed: {err}", file=sys.stderr)
+        return 1
     print(f"Restored {args.backup} → {args.database}")
     return 0
 

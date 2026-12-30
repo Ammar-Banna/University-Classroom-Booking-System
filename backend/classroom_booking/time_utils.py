@@ -1,14 +1,15 @@
-"""A single source of "now" so tests can freeze time via ``FIXED_NOW``."""
+"""A single source of "now": local time at the university, whatever the server's time zone."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
-from flask import current_app, has_app_context
+from flask import current_app
 
 
 def now() -> datetime:
-    if has_app_context():
-        fixed = current_app.config.get("FIXED_NOW")
-        if fixed is not None:
-            return fixed
-    return datetime.now()
+    """Naive local time. Tests freeze it with ``FIXED_NOW``."""
+    config = current_app.config
+    if config["FIXED_NOW"] is not None:
+        return config["FIXED_NOW"]
+    local = timezone(timedelta(hours=config["UTC_OFFSET_HOURS"]))
+    return datetime.now(local).replace(tzinfo=None)

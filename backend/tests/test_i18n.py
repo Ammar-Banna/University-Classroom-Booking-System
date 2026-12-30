@@ -100,9 +100,12 @@ def test_every_page_loads_i18n_before_other_scripts():
 
 def test_every_api_message_has_an_english_version():
     package = ROOT / "backend" / "classroom_booking"
+    data_files = {"i18n.py", "scheduling.py", "seed_data.py"}  # hold Arabic that is not a message
     used = set()
-    for name in ("api.py", "auth.py", "errors.py", "ratelimit.py"):
-        source = (package / name).read_text(encoding="utf-8")
+    for path in package.rglob("*.py"):
+        if path.name in data_files:
+            continue
+        name, source = path.name, path.read_text(encoding="utf-8")
         source = re.sub(r'"\n\s*"', "", source)  # join implicit string concatenation
         literals = {s for s in re.findall(r'"([^"\n]*)"', source) if ARABIC.search(s)}
         wrapped = set(re.findall(r'\b_\(\s*"([^"\n]*)"', source))

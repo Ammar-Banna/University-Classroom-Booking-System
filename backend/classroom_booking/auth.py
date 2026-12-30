@@ -11,11 +11,11 @@ revokes every token issued before (on all devices).
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from functools import wraps
-from typing import Callable
 
 from flask import current_app, g, request
-from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database import get_db
@@ -53,7 +53,7 @@ def verify_password(user: sqlite3.Row | None, password: str) -> bool:
 def _user_from_token(token: str) -> sqlite3.Row | None:
     try:
         payload = _serializer().loads(token, max_age=current_app.config["TOKEN_MAX_AGE"])
-    except (SignatureExpired, BadSignature):
+    except BadSignature:  # forged, damaged or expired
         return None
     if not isinstance(payload, dict):
         return None

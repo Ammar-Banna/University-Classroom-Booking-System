@@ -1,5 +1,5 @@
 /**
- * main.js — interactive split-image hero on the home page (index.html).
+ * home.js — interactive split-image hero on the home page (index.html).
  */
 document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('homeInteractive');

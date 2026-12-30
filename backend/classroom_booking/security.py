@@ -74,7 +74,7 @@ def init_app(app: Flask) -> None:
 
     proxies = app.config.get("TRUSTED_PROXY_COUNT", 0)
     if proxies:
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies, x_proto=proxies, x_host=proxies)
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies, x_proto=proxies)
 
     @app.after_request
     def add_security_headers(response: Response) -> Response:

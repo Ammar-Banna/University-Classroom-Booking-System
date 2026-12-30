@@ -1,13 +1,17 @@
 /**
  * common.js — UI shared by every page: toast notifications, header
- * (login / logout), tabs and flash messages. Requires api.js.
+ * (login / logout), tabs, dialogs and flash messages. Requires api.js.
  */
+
+/** How long a toast stays: errors need time to be read and acted on. */
+const TOAST_MS = { info: 3500, success: 3500, error: 7000 };
 
 /** Show a short toast notification at the bottom of the screen. */
 function showNote(message, type = 'info') {
+    document.querySelectorAll('.toast').forEach((toast) => toast.remove()); // they share one place
     const note = document.createElement('div');
     note.className = `toast toast--${type}`;
-    note.setAttribute('role', 'status');
+    note.setAttribute('role', type === 'error' ? 'alert' : 'status');
     note.textContent = message;
     document.body.appendChild(note);
 
@@ -15,7 +19,18 @@ function showNote(message, type = 'info') {
     setTimeout(() => {
         note.classList.remove('toast--visible');
         setTimeout(() => note.remove(), 300);
-    }, 3500);
+    }, TOAST_MS[type]);
+}
+
+/** HTML of a centred message with one action: nothing to show, or it failed to load. */
+function emptyState({ icon, title, message, action }) {
+    return `
+        <div class="empty-state">
+            <i class="${icon}" aria-hidden="true"></i>
+            <h2>${escapeHtml(title)}</h2>
+            <p>${escapeHtml(message)}</p>
+            ${action}
+        </div>`;
 }
 
 /** Render the language switch and the sign-in link or "name + sign out" in the header. */
@@ -141,6 +156,27 @@ function confirmDialog({ title, message, confirmText = t('تأكيد'), cancelTe
     });
 }
 
+/** Ask before cancelling a booking; `when` describes it. */
+function confirmCancellation(when) {
+    return confirmDialog({
+        title: t('إلغاء الحجز؟'),
+        message: t('سيتم إلغاء حجزك ({when}). لا يمكن التراجع عن هذا الإجراء.', { when }),
+        confirmText: t('نعم، ألغِ الحجز'),
+        destructive: true,
+    });
+}
+
+/** Send a cancellation and tell the user how it went. The caller refreshes the page. */
+async function sendCancellation(path) {
+    try {
+        await apiFetch(path, { method: 'DELETE' });
+        showNote(t('تم إلغاء الحجز بنجاح'), 'success');
+    } catch (error) {
+        if (error.status === 404) showNote(t('هذا الحجز أُلغي مسبقًا')); // e.g. in another tab
+        else showNote(error.message, 'error');
+    }
+}
+
 /** Banner shown while the browser reports no network connection. */
 function initOfflineBanner() {
     const banner = document.createElement('div');
@@ -159,14 +195,6 @@ function initOfflineBanner() {
     });
 }
 
-/** Elements with `data-href` behave like links (used by map/navigation buttons). */
-function initDataLinks() {
-    document.addEventListener('click', (event) => {
-        const target = event.target.closest('[data-href]');
-        if (target) window.location.href = target.dataset.href;
-    });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     const flash = sessionStorage.getItem('flashMessage');
     if (flash) {
@@ -177,5 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderHeaderAction();
     initOfflineBanner();
     initTabs();
-    initDataLinks();
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-reload]')) window.location.reload();
+    });
 });

@@ -13,6 +13,9 @@ ENGLISH: dict[str, str] = {
     "صيغة الطلب غير صحيحة (JSON مطلوب)": "Invalid request format (JSON required)",
     "قيمة غير صالحة للحقل {field}": "Invalid value for the field {field}",
     "حجم الطلب أكبر من المسموح": "The request is larger than allowed",
+    "العنوان المطلوب غير موجود": "That address does not exist",
+    "هذا العنوان لا يدعم العملية المطلوبة": "That address does not support this operation",
+    "تعذّر تنفيذ الطلب": "The request could not be completed",
     "حدث خطأ غير متوقع في الخادم": "Something went wrong on the server",
     "طلبات كثيرة خلال وقت قصير. الرجاء الانتظار قليلاً ثم المحاولة.":
         "Too many requests in a short time. Wait a moment, then try again.",

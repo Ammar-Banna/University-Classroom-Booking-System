@@ -6,12 +6,12 @@ from pathlib import Path
 from flask import Flask, send_from_directory
 from flask_cors import CORS
 
-from . import database, observability, security
+from . import cli, database, observability, security
 from .api import bp as api_bp
 from .config import Config
 from .errors import register_error_handlers
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 # Browser cache lifetime per file type (seconds). HTML is always revalidated
 # so a new deploy shows up immediately; assets are revalidated via ETag.
@@ -42,6 +42,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
     register_error_handlers(app)
     database.init_app(app)
+    app.register_blueprint(cli.bp)
     app.register_blueprint(api_bp)
     _register_frontend(app)
     return app

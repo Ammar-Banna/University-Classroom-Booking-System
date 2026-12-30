@@ -86,6 +86,8 @@ The email is not case-sensitive. A wrong email or password returns `401`, and ta
 | Failed attempts for one account from one IP | 5 | `429` (lockout; a successful login resets it) |
 | Failed attempts for one account from all IPs | 25 | `429` (stops distributed guessing) |
 
+An attempt is counted before the password is checked, so parallel guesses cannot get past the limits.
+
 ### `POST /auth/logout` 🔒
 Revokes **every** token issued to the user so far (all devices).
 ```json
@@ -194,10 +196,40 @@ Books `duration` consecutive hours in a single atomic transaction: either every 
 | Duration | 1 … `MAX_DURATION_HOURS` (4) |
 | Not in the past | The current hour can still be booked |
 | Booking window | Up to the end of the week `MAX_WEEKS_AHEAD` weeks from now |
-| Purpose | Required, at most 300 characters |
+| Purpose | Required, at most `MAX_PURPOSE_LENGTH` (300) characters. Control characters are removed |
 | Conflicts | Any hour already taken → `409` (enforced by a `UNIQUE(hall_id, date, start_time)` constraint) |
 | Quota | A teacher may hold at most `MAX_FUTURE_HOURS_PER_USER` (20) upcoming hours → `409`. Checked and written in one `BEGIN IMMEDIATE` transaction, so parallel requests cannot exceed it. |
 | Rate limit | At most 30 bookings/cancellations per user per minute → `429` |
+
+### `GET /bookings` 🔒
+
+The signed-in user's bookings from the current hour onwards, in time order. The hours of one booking are grouped.
+
+```json
+{
+  "bookings": [
+    {
+      "group_id": "4f0c…",
+      "hall_id": "1204",
+      "date": "2026-03-03",
+      "day_name": "الثلاثاء",
+      "week_offset": 0,
+      "purpose": "محاضرة تعويضية",
+      "hours": [11, 12, 13]
+    }
+  ]
+}
+```
+
+`week_offset` is the value to pass to the schedule endpoint to see the booking.
+
+### `DELETE /bookings/group/{group_id}` 🔒
+
+Cancels every hour of a booking that has not passed yet. Someone else's booking returns `404`, like one that does not exist.
+
+```json
+{ "message": "تم إلغاء الحجز بنجاح", "cancelled_hours": 3 }
+```
 
 ### `DELETE /bookings/{booking_id}` 🔒
 

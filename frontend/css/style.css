@@ -1,11 +1,12 @@
 /* =====================================================================
    University Classroom Booking System — stylesheet
    ---------------------------------------------------------------------
-   1. Design tokens          6. Rooms list (rooms.html)
-   2. Base & layout          7. Room details & schedule
-   3. Header & footer        8. Reservation form
-   4. Shared components      9. Floor maps (map.html)
-   5. Home & login          10. Responsive
+   1. Design tokens          7. Room details & schedule
+   2. Base & layout          8. Reservation form
+   3. Header & footer        9. Floor maps (map.html)
+   4. Shared components     10. My bookings (my-bookings.html)
+   5. Home & login          11. Privacy page (privacy.html)
+   6. Rooms list            12. Responsive
    ===================================================================== */
 
 /* ---------------------------------------------------------------------
@@ -22,7 +23,6 @@
     --color-accent: #ffc107;          /* gold headings & highlights */
     --color-primary: #f1c68e;         /* primary buttons */
     --color-primary-hover: #d8a96e;
-    --color-brand: #8c321e;           /* brick red */
     /* Status colours: every text/background pair is ≥ 4.5:1 (WCAG AA). */
     --color-success: #2e7d32;         /* white text 5.1:1 */
     --color-success-hover: #256b29;
@@ -114,6 +114,27 @@ textarea {
 
 .skip-link:focus {
     top: 12px;
+}
+
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.noscript {
+    margin: 0;
+    padding: 10px 16px;
+    background: var(--color-accent);
+    color: #222;
+    text-align: center;
 }
 
 /* Language (js/i18n.js): blocks written in both languages, and the brief
@@ -336,6 +357,17 @@ footer p {
     color: #2b1303;
 }
 
+.btn-danger {
+    padding: 12px 24px;
+    background-color: var(--color-danger);
+    color: #fff;
+    font-weight: 700;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background-color: var(--color-danger-hover);
+}
+
 .form-group {
     margin-bottom: 15px;
     text-align: start;
@@ -374,6 +406,36 @@ textarea.form-control {
     background-color: #e9ecef;
     opacity: 0.75;
     cursor: not-allowed;
+}
+
+/* Counter and error under a field */
+.field-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 1.6em;
+    margin-top: 6px;
+    font-size: 0.85rem;
+}
+
+.field-error {
+    color: #ffb4ab;
+    font-weight: 700;
+}
+
+.char-counter {
+    margin-inline-start: auto;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.char-counter--near {
+    color: var(--color-accent);
+}
+
+.form-control[aria-invalid='true'] {
+    border-color: #ffb4ab;
+    box-shadow: 0 0 0 2px #ffb4ab80;
 }
 
 .form-actions {
@@ -480,6 +542,89 @@ textarea.form-control {
     background-color: #b3261e;
 }
 
+/* Offline banner (common.js) */
+.offline-banner {
+    position: sticky;
+    top: 0;
+    z-index: 1100;
+    padding: 10px 16px;
+    background-color: var(--color-warning);
+    color: var(--color-on-warning);
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Loading skeletons: same footprint as the real content (no layout shift) */
+.skeleton {
+    display: block;
+    height: 1.1em;
+    min-height: 28px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #ffffff12 25%, #ffffff26 50%, #ffffff12 75%) 0 0 / 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton--short {
+    width: 70%;
+    margin-inline: auto;
+}
+
+@keyframes skeleton-shimmer {
+    to { background-position: -200% 0; }
+}
+
+/* Confirmation dialog (confirmDialog in common.js) */
+.dialog {
+    width: min(92vw, 420px);
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: #2b1303;
+    color: var(--color-text);
+    box-shadow: var(--shadow-card);
+    text-align: start;
+}
+
+.dialog[open] {
+    animation: dialog-in 0.2s var(--ease-out);
+}
+
+.dialog::backdrop {
+    background-color: #000000a6;
+    backdrop-filter: blur(2px);
+}
+
+.dialog__title {
+    margin: 0 0 8px;
+    font-size: 1.3rem;
+    color: var(--color-accent);
+}
+
+.dialog__message {
+    margin: 0 0 20px;
+    line-height: 1.7;
+    color: var(--color-text-muted);
+}
+
+.dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.dialog__actions .btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 10px 18px;
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
 .empty-state {
     padding: 40px 20px;
     text-align: center;
@@ -493,6 +638,11 @@ textarea.form-control {
 .empty-state p {
     color: var(--color-text-muted);
     margin-bottom: 24px;
+}
+
+.text-link {
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
 /* ---------------------------------------------------------------------
@@ -579,7 +729,7 @@ textarea.form-control {
     clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
 }
 
-/* Hover states driven by main.js via data-focus="left|right" */
+/* Hover states driven by home.js via data-focus="left|right" */
 .home-interactive[data-focus] {
     transform: scale(1.02);
 }
@@ -775,6 +925,97 @@ html:lang(en) .login-container h1 {
 
 .hall-item__btn:hover {
     background-color: var(--color-success-hover);
+}
+
+.hall-item--skeleton {
+    min-height: 66px;
+}
+
+.hall-item--skeleton .skeleton {
+    width: 100%;
+}
+
+/* Rooms toolbar (rooms.html) */
+.halls-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.search-field {
+    position: relative;
+    flex: 1 1 260px;
+}
+
+.search-field i {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 18px;
+    color: #555;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.search-field .form-control {
+    padding-inline-start: 46px;
+}
+
+.capacity-filter {
+    flex: 0 1 200px;
+    width: auto;
+}
+
+.search-status {
+    min-height: 1.4em;
+    margin: 0 0 12px;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.recent-halls {
+    margin-bottom: 20px;
+}
+
+.halls-container .recent-halls__title {
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+    font-size: 1rem;
+    color: var(--color-text-muted);
+}
+
+.recent-halls__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background-color: #ffffff0d;
+    transition: background-color var(--transition);
+}
+
+.chip:hover {
+    background-color: var(--color-border-soft);
+}
+
+/* While searching, every floor is listed at once */
+.halls-container.is-filtering .tab-content {
+    display: block;
+}
+
+.halls-container.is-filtering .tab-content + .tab-content {
+    margin-top: 32px;
 }
 
 /* ---------------------------------------------------------------------
@@ -985,7 +1226,26 @@ html:lang(en) .login-container h1 {
     background-color: var(--color-warning-hover);
 }
 
-/* An admin cancelling someone else's booking */
+/* Long names never break the grid: truncated, full text in title="" */
+.slot__name {
+    display: block;
+    max-width: 14ch;
+    margin-inline: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-cancel-slot .slot__name {
+    font-weight: 400;
+}
+
+.btn-retry {
+    margin-inline-start: 12px;
+    padding: 6px 16px;
+    min-height: 44px;
+}
+
 /* ---------------------------------------------------------------------
    8. Reservation form (reservation.html)
    --------------------------------------------------------------------- */
@@ -1031,6 +1291,17 @@ html:lang(en) .login-container h1 {
     color: var(--color-accent);
 }
 
+.quota-info {
+    margin: 12px 0 0;
+    font-size: 0.95rem;
+    color: var(--color-text-muted);
+}
+
+.quota-info--empty {
+    color: #ffb4ab;
+    font-weight: 700;
+}
+
 /* ---------------------------------------------------------------------
    9. Floor maps (map.html)
    --------------------------------------------------------------------- */
@@ -1057,12 +1328,13 @@ html:lang(en) .login-container h1 {
 /* Room hot-spots; their position/size/shape are set inline per room */
 .map-button {
     position: absolute;
-    border: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background-color: #d9ffdc;
     color: #1b1b1b;
     font-size: 1rem;
     font-weight: 700;
-    cursor: pointer;
     transition: background-color 0.2s ease;
 }
 
@@ -1077,268 +1349,84 @@ html:lang(en) .login-container h1 {
 }
 
 /* ---------------------------------------------------------------------
-   9b. Feedback & utility components
+   10. My bookings (my-bookings.html)
    --------------------------------------------------------------------- */
-.visually-hidden {
-    position: absolute !important;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
-[hidden] {
-    display: none !important;
-}
-
-/* Offline banner (common.js) */
-.offline-banner {
-    position: sticky;
-    top: 0;
-    z-index: 1100;
-    padding: 10px 16px;
-    background-color: var(--color-warning);
-    color: var(--color-on-warning);
-    font-weight: 700;
-    text-align: center;
-}
-
-/* Loading skeletons: same footprint as the real content (no layout shift) */
-.skeleton {
-    display: block;
-    height: 1.1em;
-    min-height: 28px;
-    border-radius: 6px;
-    background: linear-gradient(90deg, #ffffff12 25%, #ffffff26 50%, #ffffff12 75%) 0 0 / 200% 100%;
-    animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-.skeleton--short {
-    width: 70%;
-    margin-inline: auto;
-}
-
-.hall-item--skeleton {
-    min-height: 66px;
-}
-
-.hall-item--skeleton .skeleton {
+.my-bookings {
     width: 100%;
+    max-width: 860px;
+    padding: 30px;
 }
 
-@keyframes skeleton-shimmer {
-    to { background-position: -200% 0; }
-}
-
-/* Long names never break the grid: truncated, full text in title="" */
-.slot__name {
-    display: block;
-    max-width: 14ch;
-    margin-inline: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.btn-cancel-slot .slot__name {
-    font-weight: 400;
-}
-
-/* Confirmation dialog (confirmDialog in common.js) */
-.dialog {
-    width: min(92vw, 420px);
-    padding: 24px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: #2b1303;
-    color: var(--color-text);
-    box-shadow: var(--shadow-card);
-    text-align: start;
-}
-
-.dialog[open] {
-    animation: dialog-in 0.2s var(--ease-out);
-}
-
-.dialog::backdrop {
-    background-color: #000000a6;
-    backdrop-filter: blur(2px);
-}
-
-.dialog__title {
-    margin: 0 0 8px;
-    font-size: 1.3rem;
+.my-bookings h1 {
+    margin: 0;
     color: var(--color-accent);
 }
 
-.dialog__message {
-    margin: 0 0 20px;
-    line-height: 1.7;
-    color: var(--color-text-muted);
-}
-
-.dialog__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.dialog__actions .btn {
-    flex: 1;
-    min-height: 44px;
-    padding: 10px 18px;
-}
-
-@keyframes dialog-in {
-    from {
-        opacity: 0;
-        transform: scale(0.95);
-    }
-}
-
-.btn-danger {
-    padding: 12px 24px;
-    background-color: var(--color-danger);
-    color: #fff;
-    font-weight: 700;
-}
-
-.btn-danger:hover:not(:disabled) {
-    background-color: var(--color-danger-hover);
-}
-
-.btn-retry {
-    margin-inline-start: 12px;
-    padding: 6px 16px;
-    min-height: 44px;
-}
-
-/* Form helpers (reservation.html) */
-.field-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
+.my-bookings__quota {
     min-height: 1.6em;
-    margin-top: 6px;
-    font-size: 0.85rem;
-}
-
-.field-error {
-    color: #ffb4ab;
-    font-weight: 700;
-}
-
-.char-counter {
-    margin-inline-start: auto;
-    color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.char-counter--near {
-    color: var(--color-accent);
-}
-
-.form-control[aria-invalid='true'] {
-    border-color: #ffb4ab;
-    box-shadow: 0 0 0 2px #ffb4ab80;
-}
-
-.quota-info {
-    margin: 12px 0 0;
-    font-size: 0.95rem;
+    margin: 6px 0 20px;
     color: var(--color-text-muted);
 }
 
-.quota-info--empty {
-    color: #ffb4ab;
-    font-weight: 700;
-}
-
-/* Rooms toolbar (rooms.html) */
-.halls-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 8px;
-}
-
-.search-field {
-    position: relative;
-    flex: 1 1 260px;
-}
-
-.search-field i {
-    position: absolute;
-    top: 50%;
-    inset-inline-start: 18px;
-    color: #555;
-    transform: translateY(-50%);
-    pointer-events: none;
-}
-
-.search-field .form-control {
-    padding-inline-start: 46px;
-}
-
-.capacity-filter {
-    flex: 0 1 200px;
-    width: auto;
-}
-
-.search-status {
-    min-height: 1.4em;
-    margin: 0 0 12px;
-    color: var(--color-text-muted);
-    font-size: 0.9rem;
-}
-
-.recent-halls {
-    margin-bottom: 20px;
-}
-
-.halls-container .recent-halls__title {
-    margin: 0 0 10px;
-    padding: 0;
-    border: 0;
-    font-size: 1rem;
-    color: var(--color-text-muted);
-}
-
-.recent-halls__list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+.bookings-list {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.chip {
-    display: inline-flex;
+/* Room | when, purpose | cancel */
+.booking-item {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr auto;
+    gap: 2px 16px;
     align-items: center;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-border);
+}
+
+.booking-item .skeleton {
+    grid-column: 1 / -1;
+    height: 52px;
+}
+
+.booking-item p {
+    grid-column: 2;
+    margin: 0;
+}
+
+.booking-item__room {
+    grid-row: 1 / 3;
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.booking-item__when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    font-weight: 700;
+}
+
+.booking-item__when i {
+    margin-inline-end: 4px;
+    color: var(--color-accent);
+}
+
+.booking-item__purpose {
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.booking-item__cancel {
+    grid-column: 3;
+    grid-row: 1 / 3;
     min-height: 44px;
-    padding: 6px 16px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-pill);
-    background-color: #ffffff0d;
-    transition: background-color var(--transition);
+    padding: 8px 18px;
 }
 
-.chip:hover {
-    background-color: var(--color-border-soft);
-}
-
-/* While searching, every floor is listed at once */
-.tab-content.is-forced {
-    display: block;
-}
-
-.halls-container.is-filtering .tab-content + .tab-content {
-    margin-top: 32px;
-}
-
-/* Privacy page */
+/* ---------------------------------------------------------------------
+   11. Privacy page (privacy.html)
+   --------------------------------------------------------------------- */
 .prose {
     width: 100%;
     max-width: 760px;
@@ -1365,7 +1453,7 @@ html:lang(en) .login-container h1 {
 }
 
 /* ---------------------------------------------------------------------
-   10. Responsive
+   12. Responsive
    --------------------------------------------------------------------- */
 @media (max-width: 1024px) {
     .header-container {
@@ -1519,9 +1607,36 @@ html:lang(en) .login-container h1 {
         width: 100%;
     }
 
-    /* Map */
+    /* Map: as wide as the screen allows, so the rooms are easier to tap. */
+    .map-container {
+        padding: 16px 4px;
+    }
+
     .map-button {
         font-size: 10px;
+    }
+
+    /* My bookings: room and cancel button share the first row */
+    .my-bookings {
+        padding: 20px 16px;
+    }
+
+    .booking-item {
+        grid-template-columns: 1fr auto;
+        gap: 8px 12px;
+    }
+
+    .booking-item p {
+        grid-column: 1 / -1;
+    }
+
+    .booking-item__room,
+    .booking-item__cancel {
+        grid-row: 1;
+    }
+
+    .booking-item__cancel {
+        grid-column: 2;
     }
 }
 

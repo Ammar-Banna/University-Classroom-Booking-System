@@ -1,15 +1,13 @@
-"""SQLite connection handling, schema creation, migrations, seeding and backups."""
+"""SQLite connections, booking queries, schema creation, migrations and seeding."""
 from __future__ import annotations
 
 import os
 import sqlite3
 import tempfile
-import time
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import click
 from flask import Flask, current_app, g
 from werkzeug.security import generate_password_hash
 
@@ -59,6 +57,32 @@ def log_action(db: sqlite3.Connection, user_id: int | None, action: str) -> None
     db.execute("INSERT INTO logs (user_id, action) VALUES (?, ?)", (user_id, action))
 
 
+def _from_running_hour(current: datetime) -> tuple[str, dict]:
+    """SQL condition (and its parameters) for bookings from the running hour onwards."""
+    return (
+        "(date > :today OR (date = :today AND start_time >= :hour))",
+        {"today": current.date().isoformat(), "hour": scheduling.hour_to_time(current.hour)},
+    )
+
+
+def future_hours(db: sqlite3.Connection, user_id: int, current: datetime) -> int:
+    """How many hours the user holds from the running hour onwards."""
+    condition, params = _from_running_hour(current)
+    return db.execute(
+        f"SELECT COUNT(*) FROM bookings WHERE user_id = :user AND {condition}", {"user": user_id, **params}
+    ).fetchone()[0]
+
+
+def upcoming_bookings(db: sqlite3.Connection, user_id: int, current: datetime) -> list[sqlite3.Row]:
+    """The user's booked hours from the running hour onwards, in time order."""
+    condition, params = _from_running_hour(current)
+    return db.execute(
+        "SELECT id, group_id, hall_id, date, start_time, purpose FROM bookings"
+        f" WHERE user_id = :user AND {condition} ORDER BY date, start_time, hall_id",
+        {"user": user_id, **params},
+    ).fetchall()
+
+
 def insert_booking_rows(
     db: sqlite3.Connection,
     *,
@@ -97,8 +121,12 @@ def insert_booking_rows(
 # ---------------------------------------------------------------------------
 # Creation & migrations
 # ---------------------------------------------------------------------------
-def init_db(path: str, *, demo_bookings: bool) -> None:
-    """(Re)create every table and load the seed data at ``path``."""
+def init_db(path: str, *, demo_users: bool, demo_bookings: bool) -> None:
+    """(Re)create every table at ``path`` and load the halls.
+
+    The demo accounts have published passwords, so they are optional. The demo
+    bookings belong to them and are skipped without them.
+    """
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = connect(path)
     try:
@@ -107,28 +135,17 @@ def init_db(path: str, *, demo_bookings: bool) -> None:
             "INSERT INTO halls (id, capacity, corridor, floor) VALUES (:id, :capacity, :corridor, :floor)",
             HALLS,
         )
-        user_ids = {}
-        for user in DEMO_USERS:
-            cursor = db.execute(
-                "INSERT INTO users (name, email, password_hash, university_id, role) VALUES (?, ?, ?, ?, ?)",
-                (
-                    user["name"],
-                    user["email"],
-                    generate_password_hash(user["password"]),
-                    user["university_id"],
-                    user["role"],
-                ),
-            )
-            user_ids[user["email"]] = cursor.lastrowid
-        if demo_bookings:
-            _seed_demo_bookings(db, user_ids)
+        if demo_users:
+            user_ids = _seed_demo_users(db)
+            if demo_bookings:
+                _seed_demo_bookings(db, user_ids)
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         db.commit()
     finally:
         db.close()
 
 
-def create_db_if_missing(path: str, *, demo_bookings: bool) -> bool:
+def create_db_if_missing(path: str, *, demo_users: bool, demo_bookings: bool) -> bool:
     """Create the database only if it does not exist yet. Safe to call from
     several processes at once: the file is built under a temporary name and
     atomically linked into place, so nobody ever sees a half-built database."""
@@ -139,7 +156,7 @@ def create_db_if_missing(path: str, *, demo_bookings: bool) -> bool:
     fd, tmp = tempfile.mkstemp(prefix=".init-", suffix=".db", dir=target.parent)
     os.close(fd)
     try:
-        init_db(tmp, demo_bookings=demo_bookings)
+        init_db(tmp, demo_users=demo_users, demo_bookings=demo_bookings)
         # Fold the WAL back into the main file before publishing it.
         conn = sqlite3.connect(tmp)
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -151,10 +168,7 @@ def create_db_if_missing(path: str, *, demo_bookings: bool) -> bool:
         return False
     finally:
         for leftover in (tmp, tmp + "-wal", tmp + "-shm"):
-            try:
-                os.remove(leftover)
-            except FileNotFoundError:
-                pass
+            Path(leftover).unlink(missing_ok=True)
 
 
 def _migration_1(db: sqlite3.Connection) -> None:
@@ -189,10 +203,22 @@ def migrate(path: str) -> int:
         db.execute("COMMIT")
         return max(version, SCHEMA_VERSION)
     except Exception:
-        db.execute("ROLLBACK")
+        if db.in_transaction:
+            db.execute("ROLLBACK")
         raise
     finally:
         db.close()
+
+
+def _seed_demo_users(db: sqlite3.Connection) -> dict[str, int]:
+    """Insert the demo accounts; returns ``{email: id}``."""
+    return {
+        user["email"]: db.execute(
+            "INSERT INTO users (name, email, password_hash, university_id, role) VALUES (?, ?, ?, ?, 'teacher')",
+            (user["name"], user["email"], generate_password_hash(user["password"]), user["university_id"]),
+        ).lastrowid
+        for user in DEMO_USERS
+    }
 
 
 def _seed_demo_bookings(db: sqlite3.Connection, user_ids: dict[str, int]) -> None:
@@ -215,98 +241,15 @@ def _seed_demo_bookings(db: sqlite3.Connection, user_ids: dict[str, int]) -> Non
 
 
 # ---------------------------------------------------------------------------
-# Backups & retention
-# ---------------------------------------------------------------------------
-def backup_db(path: str, dest_dir: str, keep: int = 14) -> Path:
-    """Consistent online backup (safe while the app is running), verified with
-    an integrity check. Keeps the newest ``keep`` backups."""
-    dest = Path(dest_dir)
-    dest.mkdir(parents=True, exist_ok=True)
-    target = dest / f"database-{datetime.now():%Y%m%d-%H%M%S}.db"
-    source = connect(path)
-    copy = sqlite3.connect(target)
-    try:
-        source.backup(copy)
-        copy.execute("PRAGMA journal_mode = DELETE")
-        result = copy.execute("PRAGMA integrity_check").fetchone()[0]
-        if result != "ok":
-            raise RuntimeError(f"backup failed integrity check: {result}")
-    finally:
-        copy.close()
-        source.close()
-    backups = sorted(dest.glob("database-*.db"))
-    for old in backups[:-keep] if keep > 0 else []:
-        old.unlink()
-    return target
-
-
-def restore_db(backup_path: str, path: str) -> None:
-    """Replace the live database with a verified backup. Stop the app first.
-    Command line: ``python -m classroom_booking.restore BACKUP``."""
-    check = sqlite3.connect(backup_path)
-    try:
-        result = check.execute("PRAGMA integrity_check").fetchone()[0]
-    finally:
-        check.close()
-    if result != "ok":
-        raise RuntimeError(f"refusing to restore a corrupt backup: {result}")
-    # Start from a clean file: the old one may be missing or corrupt.
-    for leftover in (path, path + "-wal", path + "-shm"):
-        if os.path.exists(leftover):
-            os.remove(leftover)
-    source = sqlite3.connect(backup_path)
-    target = sqlite3.connect(path)
-    try:
-        source.backup(target)
-    finally:
-        target.close()
-        source.close()
-
-
-def purge_old_data(path: str, days: int) -> dict[str, int]:
-    """Data-retention job: delete bookings and audit logs older than ``days``
-    and stale rate-limit counters."""
-    cutoff = (datetime.now() - timedelta(days=days)).date().isoformat()
-    db = connect(path)
-    try:
-        bookings = db.execute("DELETE FROM bookings WHERE date < ?", (cutoff,)).rowcount
-        logs = db.execute("DELETE FROM logs WHERE timestamp < ?", (cutoff,)).rowcount
-        limits = db.execute(
-            "DELETE FROM rate_limits WHERE window_start < ?", (int(time.time()) - 86_400,)
-        ).rowcount
-        db.commit()
-        return {"bookings": bookings, "logs": logs, "rate_limits": limits}
-    finally:
-        db.close()
-
-
-# ---------------------------------------------------------------------------
 # Flask integration
 # ---------------------------------------------------------------------------
 def init_app(app: Flask) -> None:
     app.teardown_appcontext(close_db)
     path = app.config["DATABASE_PATH"]
-
-    @app.cli.command("init-db")
-    @click.option("--no-demo", is_flag=True, help="Do not insert sample bookings.")
-    def init_db_command(no_demo: bool) -> None:
-        """Drop all data and recreate the database from scratch."""
-        init_db(path, demo_bookings=not no_demo)
-        click.echo(f"Database initialised at {path}")
-
-    @app.cli.command("backup-db")
-    @click.option("--dest", default=str(Path(path).parent / "backups"), show_default=True)
-    @click.option("--keep", default=14, show_default=True, help="Number of backups to keep.")
-    def backup_command(dest: str, keep: int) -> None:
-        """Take a consistent backup while the app keeps running."""
-        click.echo(f"Backup written to {backup_db(path, dest, keep)}")
-
-    @app.cli.command("purge-old-data")
-    @click.option("--days", default=365, show_default=True, help="Keep this many days of history.")
-    def purge_command(days: int) -> None:
-        """Delete bookings and logs older than --days (data retention)."""
-        click.echo(f"Deleted: {purge_old_data(path, days)}")
-
-    with app.app_context():
-        create_db_if_missing(path, demo_bookings=app.config["SEED_DEMO_BOOKINGS"])
+    with app.app_context():  # the seed data is dated relative to the app's clock
+        create_db_if_missing(
+            path,
+            demo_users=app.config["SEED_DEMO_USERS"],
+            demo_bookings=app.config["SEED_DEMO_BOOKINGS"],
+        )
         migrate(path)

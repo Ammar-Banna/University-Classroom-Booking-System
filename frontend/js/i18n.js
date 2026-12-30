@@ -141,6 +141,18 @@ const EN = /* EN-BEGIN (strict JSON: the test suite parses it) */ {
     "الرجاء كتابة الغرض من الحجز.": "Enter the purpose of the booking.",
     "تم تأكيد حجزك لقاعة {id} بنجاح!": "Room {id} is booked for you.",
 
+    "تعذّر تحميل نموذج الحجز": "Could not load the booking form",
+
+    "حجوزاتي": "My bookings",
+    "حجوزاتي القادمة": "My upcoming bookings",
+    "حجزت {used} من {limit} ساعة متاحة لك.": "You have booked {used} of your {limit} hours.",
+    "لا توجد حجوزات قادمة": "No upcoming bookings",
+    "اختر قاعة ووقتًا، وسيظهر حجزك هنا.": "Choose a room and a time, and your booking will appear here.",
+    "{room}، {day}، {time}": "{room}, {day}, {time}",
+    "تصفّح القاعات": "Browse rooms",
+    "تعذّر تحميل حجوزاتك": "Could not load your bookings",
+
+    "يحتاج هذا الموقع إلى تفعيل JavaScript في المتصفح.": "This site needs JavaScript to be turned on in the browser.",
     "تأكيد": "Confirm",
     "تراجع": "Go back",
     "أنت غير متصل بالإنترنت حاليًا — قد لا تكون البيانات المعروضة محدّثة.": "You are offline. What you see may be out of date.",

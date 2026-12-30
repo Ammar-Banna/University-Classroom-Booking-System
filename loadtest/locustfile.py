@@ -49,7 +49,7 @@ class Teacher(HttpUser):
         with self.client.post("/api/bookings", headers=self.headers, name="POST /api/bookings", catch_response=True,
                               json={"hall_id": hall, "date": date, "start_hour": hour, "duration": 1,
                                     "purpose": "اختبار حمل"}) as resp:
-            if resp.status_code in (201, 409, 429) or (resp.status_code == 400 and "حصة" in resp.text):
+            if resp.status_code in (201, 409, 429):
                 resp.success()  # losing a race / hitting a limit is correct behaviour, not an error
             if resp.status_code == 201:
                 self.my_bookings.extend(resp.json()["booking_ids"])

@@ -1,5 +1,5 @@
 /**
- * api.js — shared helpers: session storage, authenticated fetch, formatting.
+ * api.js — shared helpers: browser storage, authenticated fetch, formatting.
  *
  * Loaded on every page before the page-specific script.
  */
@@ -37,6 +37,27 @@ const Session = {
     get user() {
         const session = this.get();
         return session ? session.user : null;
+    },
+};
+
+/** The last halls the user opened, newest first. */
+const RecentHalls = {
+    KEY: 'classroomBooking.recentHalls',
+    get() {
+        try {
+            const recent = JSON.parse(localStorage.getItem(this.KEY) || '[]');
+            return Array.isArray(recent) ? recent : [];
+        } catch {
+            return [];
+        }
+    },
+    add(hallId) {
+        const recent = [hallId, ...this.get().filter((id) => id !== hallId)].slice(0, 5);
+        try {
+            localStorage.setItem(this.KEY, JSON.stringify(recent));
+        } catch {
+            /* storage full or disabled: not important */
+        }
     },
 };
 
@@ -148,6 +169,20 @@ function getBookingRules() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Page address                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Set (or, with null, remove) query parameters without reloading the page. */
+function updateUrl(params) {
+    const url = new URL(window.location.href);
+    Object.entries(params).forEach(([name, value]) => {
+        if (value === null) url.searchParams.delete(name);
+        else url.searchParams.set(name, String(value));
+    });
+    window.history.replaceState(null, '', url);
+}
+
+/* ------------------------------------------------------------------ */
 /* Formatting & safety                                                */
 /* ------------------------------------------------------------------ */
 
@@ -201,6 +236,13 @@ const shortDateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
 function parseIsoDate(iso) {
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d);
+}
+
+/** True for a real calendar day: "2026-02-30" has the right shape but is refused. */
+function isIsoDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+    const date = parseIsoDate(value);
+    return date.getMonth() + 1 === Number(value.slice(5, 7)) && date.getDate() === Number(value.slice(8));
 }
 
 function formatDate(iso) {

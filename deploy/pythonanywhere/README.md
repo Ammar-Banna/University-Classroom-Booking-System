@@ -37,6 +37,25 @@ flowchart LR
 
 **2. لا تستخدم `git pull` على الخادم بعد الآن.** النشر يحدّث الملفات مباشرة ولا يحرّك git هناك، فسيُظهر `git status` على الخادم ملفات معدّلة، وهذا متوقّع. إن أردت مزامنة git يدويًا فاستخدم `git fetch origin main && git reset --hard origin/main` (الملفات نفسها لن تتغيّر إن كان آخر نشر هو آخر `main`).
 
+## إدارة الحسابات والبيانات القديمة
+
+من Bash console في PythonAnywhere:
+
+```bash
+cd ~/University-Classroom-Booking-System/backend
+source ~/.virtualenvs/rooms-venv/bin/activate
+flask --app app list-users                  # عرض الحسابات
+flask --app app create-user                 # إضافة حساب
+flask --app app set-password EMAIL          # تغيير كلمة مرور
+flask --app app delete-user EMAIL           # حذف حساب وحجوزاته
+flask --app app backup-db                   # نسخة احتياطية في backend/instance/backups
+flask --app app purge-old-data --days 365   # حذف الحجوزات والسجلات القديمة
+```
+
+لا شيء يشغّل النسخ الاحتياطي والحذف تلقائيًا على PythonAnywhere: شغّلهما دوريًا، أو أضفهما في صفحة **Tasks** إن كانت متاحة في حسابك.
+
+> إن غيّرت كلمة مرور `visitor@mail.test` فحدّث السر `DEMO_PASSWORD` في GitHub معها، وإلا فشل التحقق وتراجع النشر.
+
 ## فحص الاتصال دون نشر
 
 Run workflow مع `mode = probe`: يتأكد أن الـtoken يعمل، وأن القراءة والكتابة والحذف عبر الـAPI تعمل (في مجلد مؤقت داخل `~/.rooms-deploy/`)، وأن الموقع سليم والحساب التجريبي يدخل. لا يغيّر شيئًا في ملفات الموقع.
